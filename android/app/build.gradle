@@ -15,8 +15,8 @@ android {
         applicationId 'com.smile.messenger'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
         buildConfigField 'String', 'DEFAULT_SERVER_URL', quoteJava(smileServerUrl)
         buildConfigField 'String', 'CONFIG_URL_1', quoteJava(smileConfig1)
         buildConfigField 'String', 'CONFIG_URL_2', quoteJava(smileConfig2)

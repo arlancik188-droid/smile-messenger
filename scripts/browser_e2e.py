@@ -78,15 +78,25 @@ with sync_playwright() as p:
         ctx_a, a = register(browser, ALICE, "A")
         ctx_b, b = register(browser, BORIS, "B")
         step("две мобильные регистрации и Socket.IO подключены")
+        assert a.locator(".app-rail").evaluate("el => el.getBoundingClientRect().width") == 58
+        assert a.locator("#sidebar").evaluate("el => el.getBoundingClientRect().width") == 332
 
         a.click(".header-actions [data-action='add-friend']")
         a.fill("#friendNick", BORIS)
         a.wait_for_selector("#friendLookup:not([hidden])")
         a.click("#addFriendSubmit")
         a.wait_for_function("name => document.querySelector('#chatTitle').textContent.includes(name)", arg=BORIS)
+        assert a.locator(".app-rail").is_hidden() and a.locator("#sidebar").is_hidden()
         b.locator("#chatList .chat-item", has_text=ALICE).wait_for(timeout=1500)
         b.locator("#chatList .chat-item", has_text=ALICE).first.click()
         step("A добавил B: общий чат мгновенно появился у обоих")
+
+        a.click("#emojiBtn")
+        a.wait_for_selector("#emojiPanel:not([hidden])")
+        a.click('#emojiPanel [data-emoji="😊"]')
+        assert a.locator("#messageInput").input_value() == "😊"
+        a.fill("#messageInput", "")
+        a.click("#emojiBtn")
 
         started = time.monotonic()
         a.fill("#messageInput", "Привет! 😊 https://example.com")
@@ -103,6 +113,20 @@ with sync_playwright() as p:
         b.locator(".message-text", has_text="Проверяю две галочки").wait_for()
         a.locator(".message-row.own .ticks.read").last.wait_for(timeout=2000)
         step(f"доставка {latency:.0f} мс, ссылка, «печатает…» и ✓✓ работают")
+        b.fill("#messageInput", "Давай, буду ждать тебя ✨")
+        b.click("#sendBtn")
+        a.locator(".message-text", has_text="Давай, буду ждать тебя ✨").wait_for(timeout=1000)
+        a.wait_for_timeout(3600)
+        a.screenshot(path=str(ARTIFACTS / "01b-concept-chat-mobile.png"))
+        ensure_sidebar(a)
+        a.wait_for_timeout(350)
+        a.screenshot(path=str(ARTIFACTS / "01c-concept-sidebar-mobile.png"))
+        a.fill("#chatSearch", "никого-с-таким-именем-нет")
+        a.locator("#chatList .empty-list", has_text="Чаты не найдены").wait_for()
+        a.fill("#chatSearch", BORIS)
+        assert a.locator("#chatList .chat-item").count() == 1
+        a.fill("#chatSearch", "")
+        open_chat(a, BORIS)
 
         a.set_input_files("#fileInput", str(ROOT / "android/branding/icon-512.png"))
         b.wait_for_function("Array.from(document.querySelectorAll('.photo-message img')).some(img => img.complete && img.naturalWidth > 0)", timeout=10000)
@@ -133,6 +157,7 @@ with sync_playwright() as p:
         a.click("#decorModal [data-close]")
         open_chat(a, BORIS)
         a.locator("#messages").evaluate("el => el.scrollTop = el.scrollHeight")
+        a.wait_for_timeout(850)
         a.screenshot(path=str(ARTIFACTS / "03-redjohn-chat-mobile.png"))
         b.click("#chatInfoBtn")
         b.wait_for_selector("#profileModal:not([hidden]) .fx-glitch")
@@ -145,7 +170,7 @@ with sync_playwright() as p:
         step("пачка Кровавого Джона: тема, рамка, 🩸, глитч, капли и 3 светящихся лица")
 
         ensure_sidebar(a)
-        a.click(".header-actions [data-action='new-group']")
+        a.click(".section-caption [data-action='new-group']")
         a.fill("#groupName", "Свои люди")
         a.fill("#groupMembers", BORIS)
         a.click("[data-group-icon='🔥']")
@@ -153,6 +178,7 @@ with sync_playwright() as p:
         a.wait_for_function("document.querySelector('#chatTitle').textContent.includes('Свои люди')")
         a.fill("#messageInput", "Всем привет в группе!")
         a.click("#sendBtn")
+        ensure_sidebar(b)
         b.locator("#chatList .chat-item", has_text="Свои люди").wait_for()
         open_chat(b, "Свои люди")
         b.locator(".sender-name", has_text=ALICE).wait_for()
@@ -176,7 +202,10 @@ with sync_playwright() as p:
         b.wait_for_selector("#callModal", state="hidden")
         step("WebRTC видеозвонок: реальное двустороннее видео, PiP, микрофон и сброс")
 
-        a.click("#audioCallBtn")
+        ensure_sidebar(a)
+        a.click('[data-tab="calls"]')
+        assert a.locator("#sideTitle").text_content() == "Звонки"
+        a.locator('#callList [data-call-video="false"]').first.click()
         b.wait_for_selector("#incomingControls:not([hidden])", timeout=5000)
         b.click("#acceptIncoming")
         a.wait_for_selector("#callCenter.connected", timeout=20000)
@@ -188,15 +217,43 @@ with sync_playwright() as p:
         a.reload()
         a.wait_for_selector("#appView:not([hidden])", timeout=10000)
         assert a.locator("#authView").is_hidden()
+        assert a.locator("body").evaluate("el => el.classList.contains('theme-redjohn')")
         a.click('[data-tab="more"]')
         a.locator(".more-profile h3", has_text=ALICE).wait_for()
+        a.click("[data-action='decorations']")
+        a.click("[data-theme='classic']")
+        a.click("#decorModal [data-close]")
+        assert a.locator("body").evaluate("el => el.classList.contains('theme-classic')")
         a.set_viewport_size({"width": 1280, "height": 800})
+        a.wait_for_selector("#activeChat:not([hidden])")
         a.click('[data-tab="chats"]')
         a.locator("#chatList .chat-item", has_text=BORIS).first.click()
         a.locator(".message-text", has_text="Проверяю две галочки").wait_for()
+        a.locator("#messages").evaluate("el => el.scrollTop = 0")
+        assert a.locator(".app-rail").evaluate("el => el.getBoundingClientRect().width") == 76
+        assert a.locator("#sidebar").evaluate("el => el.getBoundingClientRect().width") == 330
+        assert a.locator(".message-row.own .bubble").first.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(165, 138, 235)"
         a.wait_for_timeout(650)
         a.screenshot(path=str(ARTIFACTS / "06-desktop-persistent-session.png"))
-        step("постоянный вход после перезагрузки и десктопная раскладка работают")
+        step("постоянный вход, смена тем и точная раскладка концепта 76/330 px работают")
+
+        for width in (740, 721):
+            a.set_viewport_size({"width": width, "height": 800})
+            assert a.locator(".app-rail").is_visible()
+            assert a.locator("#sidebar").evaluate("el => el.getBoundingClientRect().width") == 330
+            assert a.locator("#chatPane").is_visible()
+        a.set_viewport_size({"width": 720, "height": 800})
+        assert a.locator(".app-rail").is_hidden() and a.locator("#sidebar").is_hidden()
+        assert a.locator("#chatPane").evaluate("el => el.getBoundingClientRect().width") == 720
+        a.click("#backToChats")
+        assert a.locator(".app-rail").evaluate("el => el.getBoundingClientRect().width") == 58
+        assert a.locator("#sidebar").evaluate("el => el.getBoundingClientRect().width") == 662
+        a.set_viewport_size({"width": 320, "height": 700})
+        open_chat(a, BORIS)
+        assert a.locator("#sendBtn").evaluate("el => el.getBoundingClientRect().right") <= 320
+        assert a.locator("#chatInfoBtn").evaluate("el => el.getBoundingClientRect().right") <= 320
+        assert a.evaluate("document.documentElement.scrollWidth") == 320
+        step("границы адаптива 320 / 720 / 740 px не ломают чат, rail и кнопки")
 
         assert not errors, "\n".join(errors)
         print("\nALL BROWSER ACCEPTANCE CHECKS PASSED", flush=True)

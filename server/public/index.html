@@ -1,187 +1,628 @@
 <!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-  <meta name="theme-color" content="#0b0b18">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Smile — мессенджер</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%23ff2d55'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='46' fill='url(%23g)'/%3E%3Ccircle cx='34' cy='39' r='6' fill='white'/%3E%3Ccircle cx='66' cy='39' r='6' fill='white'/%3E%3Cpath d='M27 57q23 27 46 0' fill='none' stroke='white' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/styles.css">
-</head>
-<body class="theme-classic">
-  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#eae8f3" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Smile — мессенджер</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%23ff2d55'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='46' fill='url(%23g)'/%3E%3Ccircle cx='34' cy='39' r='6' fill='white'/%3E%3Ccircle cx='66' cy='39' r='6' fill='white'/%3E%3Cpath d='M27 57q23 27 46 0' fill='none' stroke='white' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="theme-classic">
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
 
-  <section id="authView" class="auth-view">
-    <div id="floatEmojis" class="float-emojis" aria-hidden="true"></div>
-    <div class="auth-brand"><span class="logo-mark">😊</span><div><b>Smile</b><small>Ближе, чем кажется</small></div></div>
-    <form id="authForm" class="glass auth-card">
-      <div class="auth-hello"><span>✨</span><div><h1 id="authTitle">С возвращением!</h1><p id="authSubtitle">Твои люди уже ждут в Smile</p></div></div>
-      <div class="segmented auth-tabs" role="tablist">
-        <button type="button" class="active" data-auth-mode="login">Вход</button>
-        <button type="button" data-auth-mode="register">Регистрация</button>
+    <section id="authView" class="auth-view">
+      <div id="floatEmojis" class="float-emojis" aria-hidden="true"></div>
+      <div class="auth-brand">
+        <span class="logo-mark">😊</span>
+        <div><b>Smile</b><small>Ближе, чем кажется</small></div>
       </div>
-      <label class="field"><span>Твой ник</span><div class="input-wrap"><i>@</i><input id="authNick" autocomplete="username" maxlength="20" placeholder="Например, Vasya" required></div></label>
-      <label class="field"><span>Пароль</span><div class="input-wrap"><i>🔒</i><input id="authPass" type="password" autocomplete="current-password" minlength="4" maxlength="128" placeholder="Минимум 4 символа" required><button id="showPass" class="icon-btn mini" type="button" aria-label="Показать пароль">👁</button></div></label>
-      <p id="authHint" class="form-hint">Ник навсегда твой: 3–20 букв, цифр или _</p>
-      <div id="authError" class="form-error" role="alert"></div>
-      <button id="authSubmit" class="primary-btn big" type="submit"><span>Войти в Smile</span><b>→</b></button>
-      <p class="auth-foot">Один раз вошёл — и всегда на связи 💜</p>
-    </form>
-    <div class="auth-features"><span>⚡ Мгновенно</span><span>🎥 Кружки</span><span>🔒 Только свои</span></div>
-  </section>
-
-  <main id="appView" class="app-shell" hidden>
-    <aside id="sidebar" class="sidebar glass">
-      <header class="side-header">
-        <div class="brand" data-action="more"><span class="logo-mark small">😊</span><div><b>Smile</b><small id="connectionLabel"><i class="status-dot"></i> подключаем…</small></div></div>
-        <div class="header-actions">
-          <button class="icon-btn glow" data-action="add-friend" title="Добавить по нику">➕</button>
-          <button class="icon-btn" data-action="new-group" title="Новая группа">👥</button>
-          <button class="avatar-button" data-action="own-profile" id="headerAvatar" title="Мой профиль">😎</button>
-        </div>
-      </header>
-      <div class="search-box"><span>⌕</span><input id="chatSearch" type="search" placeholder="Найти чат или друга…" autocomplete="off"></div>
-
-      <section class="side-page active" data-page="chats">
-        <div class="section-caption"><span>Мои чаты</span><button data-action="add-friend">+ Новый</button></div>
-        <div id="chatList" class="chat-list"></div>
-      </section>
-      <section class="side-page" data-page="friends">
-        <div class="section-caption"><span>Друзья</span><button data-action="add-friend">+ Добавить</button></div>
-        <div id="friendList" class="chat-list"></div>
-      </section>
-      <section class="side-page" data-page="more">
-        <div id="moreContent" class="more-content"></div>
-      </section>
-
-      <nav class="bottom-nav">
-        <button class="active" data-tab="chats"><span>💬</span><small>Чаты</small><b id="navUnread" hidden></b></button>
-        <button data-tab="friends"><span>👤</span><small>Друзья</small></button>
-        <button data-tab="more"><span>⚙️</span><small>Ещё</small></button>
-      </nav>
-    </aside>
-
-    <section id="chatPane" class="chat-pane">
-      <div id="emptyChat" class="empty-chat">
-        <div class="empty-orbit"><span>😊</span><i>💬</i><i>🎥</i><i>✨</i></div>
-        <h2>Начни с простого «Привет!»</h2>
-        <p>Добавь друга по нику — вы сразу окажетесь в общем чате.<br>Без заявок и ожидания.</p>
-        <button class="primary-btn" data-action="add-friend">➕ Добавить по нику</button>
-      </div>
-      <div id="activeChat" class="active-chat" hidden>
-        <header class="chat-header glass">
-          <button id="backToChats" class="icon-btn back-btn" aria-label="Назад">←</button>
-          <button id="chatPeerButton" class="chat-peer"><span id="chatAvatar"></span><span class="peer-copy"><b id="chatTitle"></b><small id="chatStatus"></small></span></button>
-          <div class="header-actions">
-            <button id="audioCallBtn" class="icon-btn" title="Аудиозвонок">📞</button>
-            <button id="videoCallBtn" class="icon-btn" title="Видеозвонок">📹</button>
-            <button id="chatInfoBtn" class="icon-btn" title="Профиль">ℹ️</button>
+      <form id="authForm" class="glass auth-card">
+        <div class="auth-hello">
+          <span>✨</span>
+          <div>
+            <h1 id="authTitle">С возвращением!</h1>
+            <p id="authSubtitle">Твои люди уже ждут в Smile</p>
           </div>
-        </header>
-        <div id="messages" class="messages" aria-live="polite"></div>
-        <div id="typingIndicator" class="typing-indicator" hidden><span></span><span></span><span></span><b></b></div>
-        <div id="uploadProgress" class="upload-progress" hidden><span>Загружаю файл…</span><div><i></i></div></div>
-        <div id="emojiPanel" class="emoji-panel glass" hidden></div>
-        <form id="composer" class="composer glass">
-          <input id="fileInput" type="file" multiple hidden>
-          <button id="attachBtn" class="icon-btn composer-btn" type="button" title="Фото, видео или файл">📎</button>
-          <button id="roundBtn" class="icon-btn composer-btn round-btn" type="button" title="Записать видеокружок">🎥</button>
-          <div class="composer-input"><textarea id="messageInput" rows="1" maxlength="10000" placeholder="Сообщение…"></textarea><button id="emojiBtn" class="icon-btn mini" type="button">😊</button></div>
-          <button id="sendBtn" class="send-btn" type="submit" aria-label="Отправить">➤</button>
-        </form>
+        </div>
+        <div class="segmented auth-tabs" role="tablist">
+          <button type="button" class="active" data-auth-mode="login">
+            Вход
+          </button>
+          <button type="button" data-auth-mode="register">Регистрация</button>
+        </div>
+        <label class="field"
+          ><span>Твой ник</span>
+          <div class="input-wrap">
+            <i>@</i
+            ><input
+              id="authNick"
+              autocomplete="username"
+              maxlength="20"
+              placeholder="Например, Vasya"
+              required
+            /></div
+        ></label>
+        <label class="field"
+          ><span>Пароль</span>
+          <div class="input-wrap">
+            <i>🔒</i
+            ><input
+              id="authPass"
+              type="password"
+              autocomplete="current-password"
+              minlength="4"
+              maxlength="128"
+              placeholder="Минимум 4 символа"
+              required
+            /><button
+              id="showPass"
+              class="icon-btn mini"
+              type="button"
+              aria-label="Показать пароль"
+            >
+              👁
+            </button>
+          </div></label
+        >
+        <p id="authHint" class="form-hint">
+          Ник навсегда твой: 3–20 букв, цифр или _
+        </p>
+        <div id="authError" class="form-error" role="alert"></div>
+        <button id="authSubmit" class="primary-btn big" type="submit">
+          <span>Войти в Smile</span><b>→</b>
+        </button>
+        <p class="auth-foot">Один раз вошёл — и всегда на связи 💜</p>
+      </form>
+      <div class="auth-features">
+        <span>⚡ Мгновенно</span><span>🎥 Кружки</span
+        ><span>🔒 Только свои</span>
       </div>
     </section>
-  </main>
 
-  <div id="addFriendModal" class="modal" hidden>
-    <form id="addFriendForm" class="modal-card glass compact-card">
-      <button class="modal-close icon-btn" type="button" data-close>×</button>
-      <div class="modal-icon purple">➕</div><h2>Добавить по нику</h2>
-      <p class="muted">Никаких заявок. Если человек есть в Smile — чат откроется сразу у вас обоих.</p>
-      <label class="field"><span>Ник друга</span><div class="input-wrap"><i>@</i><input id="friendNick" maxlength="20" placeholder="Введи ник" autocomplete="off" required></div></label>
-      <div id="friendLookup" class="lookup-result" hidden></div>
-      <div id="friendError" class="form-error"></div>
-      <button id="addFriendSubmit" class="primary-btn big" type="submit">Начать общение <b>→</b></button>
-    </form>
-  </div>
+    <main id="appView" class="app-shell" data-side-tab="chats" hidden>
+      <nav class="app-rail" aria-label="Разделы Smile">
+        <div class="rail-logo" aria-label="Smile">☺</div>
+        <button
+          class="rail-btn active"
+          data-tab="chats"
+          title="Чаты"
+          aria-label="Чаты"
+        >
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M20 14a3 3 0 0 1-3 3H9l-5 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3z"
+            />
+            <path d="M8 8h8M8 12h5" />
+          </svg>
+          <b id="navUnread" hidden></b>
+        </button>
+        <button
+          class="rail-btn"
+          data-tab="friends"
+          title="Друзья"
+          aria-label="Друзья"
+        >
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="9" cy="8" r="3.5" />
+            <path
+              d="M2.5 20v-2a5.5 5.5 0 0 1 11 0v2M16 4.5a3.5 3.5 0 0 1 0 7M17 14.5a5.5 5.5 0 0 1 4.5 5.5"
+            />
+          </svg>
+        </button>
+        <button
+          class="rail-btn"
+          data-tab="calls"
+          title="Звонки"
+          aria-label="Звонки"
+        >
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M21 16.5v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 1.1 3.7 2 2 0 0 1 3.1 1.5h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L7.1 9.4a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2.1z"
+            />
+          </svg>
+        </button>
+        <button
+          class="rail-btn rail-bottom"
+          data-tab="more"
+          title="Настройки"
+          aria-label="Настройки"
+        >
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1z"
+            />
+          </svg>
+        </button>
+      </nav>
 
-  <div id="groupModal" class="modal" hidden>
-    <form id="groupForm" class="modal-card glass">
-      <button class="modal-close icon-btn" type="button" data-close>×</button>
-      <div class="modal-icon">👥</div><h2>Новая группа</h2><p class="muted">До 10 человек, включая тебя</p>
-      <div id="groupIconPreview" class="group-icon-preview">😊</div>
-      <div id="groupIcons" class="icon-picker"></div>
-      <label class="field"><span>Название</span><input id="groupName" maxlength="40" placeholder="Например, Свои люди" required></label>
-      <label class="field"><span>Ники участников через запятую</span><textarea id="groupMembers" rows="3" placeholder="Vasya, Маша, Alex_7" required></textarea></label>
-      <div id="groupError" class="form-error"></div>
-      <button id="groupSubmit" class="primary-btn big" type="submit">Создать группу ✨</button>
-    </form>
-  </div>
+      <aside id="sidebar" class="sidebar">
+        <header class="side-header">
+          <div class="side-title-wrap"><h1 id="sideTitle">Сообщения</h1></div>
+          <div class="header-actions">
+            <button
+              class="icon-btn side-add"
+              data-action="add-friend"
+              title="Добавить по нику"
+              aria-label="Добавить по нику"
+            >
+              ＋
+            </button>
+          </div>
+        </header>
+        <label class="search-box">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.8" cy="10.8" r="6.8" />
+            <path d="m16 16 4.5 4.5" />
+          </svg>
+          <input
+            id="chatSearch"
+            type="search"
+            placeholder="Поиск по чатам"
+            autocomplete="off"
+          />
+        </label>
 
-  <div id="profileModal" class="modal" hidden>
-    <div id="profileCard" class="modal-card glass profile-card">
-      <div id="profileFx" class="profile-fx" aria-hidden="true"></div>
-      <button class="modal-close icon-btn" type="button" data-close>×</button>
-      <div id="profileBanner" class="profile-banner"><div class="banner-shade"></div></div>
-      <div id="profileAvatar" class="profile-avatar"></div>
-      <div class="profile-body">
-        <h2 id="profileNick"></h2><div id="profilePresence" class="profile-presence"></div>
-        <p id="profileStatus" class="profile-status"></p>
-        <div id="profileMeta" class="profile-meta"></div>
-        <div id="profileActions" class="profile-actions"></div>
-      </div>
-    </div>
-  </div>
-
-  <div id="decorModal" class="modal" hidden>
-    <div class="modal-card glass decor-card">
-      <button class="modal-close icon-btn" type="button" data-close>×</button>
-      <div class="decor-heading"><div><span class="eyebrow">ТВОЙ СТИЛЬ</span><h2>Украшения ✨</h2></div><div id="decorPreview"></div></div>
-      <div class="decor-scroll">
-        <section class="decor-section redjohn-pack">
-          <div class="pack-title"><span>🩸</span><div><h3>Пачка «Менталист / Кровавый Джон»</h3><p>Улыбка, которую невозможно забыть. Фирменный глитч, капли и красное свечение.</p></div></div>
-          <div class="pack-buttons"><button class="primary-btn redjohn-btn" data-pack="redjohn">🩸 Стать Кровавым Джоном</button><button class="secondary-btn" data-pack="mentalist">🎩 Менталист</button></div>
+        <section class="side-page active" data-page="chats">
+          <div class="section-caption">
+            <span>Недавние чаты</span
+            ><button data-action="new-group">+ Группа</button>
+          </div>
+          <div id="chatList" class="chat-list"></div>
         </section>
-        <section class="decor-section"><h3>Готовые пачки <small>всё сразу</small></h3><div id="packGrid" class="pack-grid"></div></section>
-        <section class="decor-section"><h3>Рамка аватара</h3><div id="frameGrid" class="option-grid"></div></section>
-        <section class="decor-section"><h3>Эффект чужого профиля <small>оживает у гостей</small></h3><div id="effectGrid" class="option-grid"></div></section>
-        <section class="decor-section"><h3>Значок рядом с ником</h3><div id="badgeGrid" class="badge-grid"></div></section>
-        <section class="decor-section"><h3>Тема всего Smile</h3><div id="themeGrid" class="theme-grid"></div></section>
-        <section class="decor-section"><h3>О себе</h3><label class="field"><span>Статус-подпись <small id="statusCount"></small></span><textarea id="ownStatus" maxlength="80" rows="2" placeholder="Пара слов о твоём настроении…"></textarea></label><div class="media-edit-buttons"><button id="avatarUploadBtn" class="secondary-btn">📷 Сменить аватарку</button><button id="bannerUploadBtn" class="secondary-btn">🖼 Сменить баннер</button></div><input id="avatarInput" type="file" accept="image/*" hidden><input id="bannerInput" type="file" accept="image/*" hidden></section>
+        <section class="side-page" data-page="friends">
+          <div class="section-caption">
+            <span>Мои друзья</span
+            ><button data-action="add-friend">+ Добавить</button>
+          </div>
+          <div id="friendList" class="chat-list"></div>
+        </section>
+        <section class="side-page" data-page="calls">
+          <div class="section-caption"><span>Быстрый звонок</span></div>
+          <p class="side-description">
+            Выбери друга — аудио- или видеозвонок начнётся сразу.
+          </p>
+          <div id="callList" class="chat-list"></div>
+        </section>
+        <section class="side-page" data-page="more">
+          <div id="moreContent" class="more-content"></div>
+        </section>
+
+        <footer class="sidebar-profile">
+          <button
+            class="avatar-button"
+            data-action="own-profile"
+            id="headerAvatar"
+            title="Мой профиль"
+          >
+            😊
+          </button>
+          <button
+            class="sidebar-profile-copy"
+            data-action="own-profile"
+            title="Открыть мой профиль"
+          >
+            <b id="sidebarNick">Вы</b>
+            <small
+              ><span id="sidebarHandle">@nickname</span
+              ><span id="connectionLabel" title="Подключаем…"
+                ><i class="status-dot"></i> подключаем…</span
+              ></small
+            >
+          </button>
+          <button
+            class="profile-dots"
+            data-action="more"
+            title="Настройки"
+            aria-label="Настройки"
+          >
+            •••
+          </button>
+        </footer>
+      </aside>
+
+      <section id="chatPane" class="chat-pane">
+        <div id="emptyChat" class="empty-chat">
+          <div class="empty-orbit">
+            <span>☺</span><i>💬</i><i>◉</i><i>✨</i>
+          </div>
+          <h2>Начни с простого «Привет!»</h2>
+          <p>
+            Выбери чат слева или добавь друга по нику.<br />Без заявок и
+            ожидания.
+          </p>
+          <button class="primary-btn" data-action="add-friend">
+            ＋ Добавить по нику
+          </button>
+        </div>
+        <div id="activeChat" class="active-chat" hidden>
+          <header class="chat-header">
+            <button
+              id="backToChats"
+              class="icon-btn back-btn"
+              aria-label="Назад"
+            >
+              ‹
+            </button>
+            <button id="chatPeerButton" class="chat-peer">
+              <span id="chatAvatar"></span
+              ><span class="peer-copy"
+                ><b id="chatTitle"></b><small id="chatStatus"></small
+              ></span>
+            </button>
+            <div class="header-actions">
+              <button
+                id="audioCallBtn"
+                class="icon-btn"
+                title="Аудиозвонок"
+                aria-label="Аудиозвонок"
+              >
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M21 16.5v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 1.1 3.7 2 2 0 0 1 3.1 1.5h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L7.1 9.4a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2.1z"
+                  />
+                </svg>
+              </button>
+              <button
+                id="videoCallBtn"
+                class="icon-btn"
+                title="Видеозвонок"
+                aria-label="Видеозвонок"
+              >
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="2.5" y="5" width="13.5" height="14" rx="3" />
+                  <path d="m16 10 5.5-3v10L16 14z" />
+                </svg>
+              </button>
+              <button
+                id="chatInfoBtn"
+                class="icon-btn"
+                title="Информация"
+                aria-label="Информация о чате"
+              >
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 11v6M12 7.2v.2" />
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div id="messages" class="messages" aria-live="polite"></div>
+          <div id="emojiPanel" class="emoji-panel" hidden></div>
+          <footer class="composer-area">
+            <div id="typingIndicator" class="typing-indicator" hidden>
+              <span></span><span></span><span></span><b></b>
+            </div>
+            <div id="uploadProgress" class="upload-progress" hidden>
+              <span>Загружаю файл…</span>
+              <div><i></i></div>
+            </div>
+            <form id="composer" class="composer">
+              <input id="fileInput" type="file" multiple hidden />
+              <button
+                id="attachBtn"
+                class="icon-btn composer-btn"
+                type="button"
+                title="Фото, видео или файл"
+                aria-label="Прикрепить файл"
+              >
+                ＋
+              </button>
+              <div class="composer-input">
+                <textarea
+                  id="messageInput"
+                  rows="1"
+                  maxlength="10000"
+                  placeholder="Написать сообщение..."
+                  aria-label="Сообщение"
+                ></textarea>
+              </div>
+              <button
+                id="emojiBtn"
+                class="icon-btn composer-btn emoji-btn"
+                type="button"
+                title="Эмодзи"
+                aria-label="Эмодзи"
+              >
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path
+                    d="M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2M9 9.2h.01M15 9.2h.01"
+                  />
+                </svg>
+              </button>
+              <button
+                id="roundBtn"
+                class="icon-btn composer-btn round-btn"
+                type="button"
+                title="Записать видеокружок"
+                aria-label="Записать видеокружок"
+              >
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="8.5" />
+                  <circle cx="12" cy="12" r="3.5" />
+                </svg>
+              </button>
+              <button
+                id="sendBtn"
+                class="send-btn"
+                type="submit"
+                aria-label="Отправить"
+              >
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m21 3-8.2 18-3.1-7.1L3 10.8zM9.7 13.9 21 3" />
+                </svg>
+              </button>
+            </form>
+            <div class="composer-hint">
+              Smile · кружки до 60 секунд · файлы до 200 МБ
+            </div>
+          </footer>
+        </div>
+      </section>
+    </main>
+
+    <div id="addFriendModal" class="modal" hidden>
+      <form id="addFriendForm" class="modal-card glass compact-card">
+        <button class="modal-close icon-btn" type="button" data-close>×</button>
+        <div class="modal-icon purple">➕</div>
+        <h2>Добавить по нику</h2>
+        <p class="muted">
+          Никаких заявок. Если человек есть в Smile — чат откроется сразу у вас
+          обоих.
+        </p>
+        <label class="field"
+          ><span>Ник друга</span>
+          <div class="input-wrap">
+            <i>@</i
+            ><input
+              id="friendNick"
+              maxlength="20"
+              placeholder="Введи ник"
+              autocomplete="off"
+              required
+            /></div
+        ></label>
+        <div id="friendLookup" class="lookup-result" hidden></div>
+        <div id="friendError" class="form-error"></div>
+        <button id="addFriendSubmit" class="primary-btn big" type="submit">
+          Начать общение <b>→</b>
+        </button>
+      </form>
+    </div>
+
+    <div id="groupModal" class="modal" hidden>
+      <form id="groupForm" class="modal-card glass">
+        <button class="modal-close icon-btn" type="button" data-close>×</button>
+        <div class="modal-icon">👥</div>
+        <h2>Новая группа</h2>
+        <p class="muted">До 10 человек, включая тебя</p>
+        <div id="groupIconPreview" class="group-icon-preview">😊</div>
+        <div id="groupIcons" class="icon-picker"></div>
+        <label class="field"
+          ><span>Название</span
+          ><input
+            id="groupName"
+            maxlength="40"
+            placeholder="Например, Свои люди"
+            required
+        /></label>
+        <label class="field"
+          ><span>Ники участников через запятую</span
+          ><textarea
+            id="groupMembers"
+            rows="3"
+            placeholder="Vasya, Маша, Alex_7"
+            required
+          ></textarea>
+        </label>
+        <div id="groupError" class="form-error"></div>
+        <button id="groupSubmit" class="primary-btn big" type="submit">
+          Создать группу ✨
+        </button>
+      </form>
+    </div>
+
+    <div id="profileModal" class="modal" hidden>
+      <div id="profileCard" class="modal-card glass profile-card">
+        <div id="profileFx" class="profile-fx" aria-hidden="true"></div>
+        <button class="modal-close icon-btn" type="button" data-close>×</button>
+        <div id="profileBanner" class="profile-banner">
+          <div class="banner-shade"></div>
+        </div>
+        <div id="profileAvatar" class="profile-avatar"></div>
+        <div class="profile-body">
+          <h2 id="profileNick"></h2>
+          <div id="profilePresence" class="profile-presence"></div>
+          <p id="profileStatus" class="profile-status"></p>
+          <div id="profileMeta" class="profile-meta"></div>
+          <div id="profileActions" class="profile-actions"></div>
+        </div>
       </div>
-      <div class="decor-footer"><span id="decorSaved" class="muted">Выбор сохраняется сразу</span><button id="saveStatusBtn" class="primary-btn">Сохранить статус</button></div>
     </div>
-  </div>
 
-  <div id="roundModal" class="modal round-modal" hidden>
-    <div class="modal-card glass round-card">
-      <button id="roundCancel" class="modal-close icon-btn" type="button">×</button>
-      <h2>Видеокружок</h2><p id="roundHint" class="muted">Улыбнись! Запись до 60 секунд</p>
-      <div id="roundStage" class="round-stage"><video id="roundPreview" autoplay muted playsinline></video><div id="roundRing" class="record-ring"></div><div id="roundPlaceholder">📷<small>включаем камеру…</small></div></div>
-      <div id="roundTimer" class="round-timer">00:00 / 01:00</div>
-      <button id="roundRecordBtn" class="record-button" type="button" aria-label="Остановить запись"><span></span></button>
-      <small class="muted">Нажми на квадрат, чтобы остановить и отправить</small>
+    <div id="decorModal" class="modal" hidden>
+      <div class="modal-card glass decor-card">
+        <button class="modal-close icon-btn" type="button" data-close>×</button>
+        <div class="decor-heading">
+          <div>
+            <span class="eyebrow">ТВОЙ СТИЛЬ</span>
+            <h2>Украшения ✨</h2>
+          </div>
+          <div id="decorPreview"></div>
+        </div>
+        <div class="decor-scroll">
+          <section class="decor-section redjohn-pack">
+            <div class="pack-title">
+              <span>🩸</span>
+              <div>
+                <h3>Пачка «Менталист / Кровавый Джон»</h3>
+                <p>
+                  Улыбка, которую невозможно забыть. Фирменный глитч, капли и
+                  красное свечение.
+                </p>
+              </div>
+            </div>
+            <div class="pack-buttons">
+              <button class="primary-btn redjohn-btn" data-pack="redjohn">
+                🩸 Стать Кровавым Джоном</button
+              ><button class="secondary-btn" data-pack="mentalist">
+                🎩 Менталист
+              </button>
+            </div>
+          </section>
+          <section class="decor-section">
+            <h3>Готовые пачки <small>всё сразу</small></h3>
+            <div id="packGrid" class="pack-grid"></div>
+          </section>
+          <section class="decor-section">
+            <h3>Рамка аватара</h3>
+            <div id="frameGrid" class="option-grid"></div>
+          </section>
+          <section class="decor-section">
+            <h3>Эффект чужого профиля <small>оживает у гостей</small></h3>
+            <div id="effectGrid" class="option-grid"></div>
+          </section>
+          <section class="decor-section">
+            <h3>Значок рядом с ником</h3>
+            <div id="badgeGrid" class="badge-grid"></div>
+          </section>
+          <section class="decor-section">
+            <h3>Тема всего Smile</h3>
+            <div id="themeGrid" class="theme-grid"></div>
+          </section>
+          <section class="decor-section">
+            <h3>О себе</h3>
+            <label class="field"
+              ><span>Статус-подпись <small id="statusCount"></small></span
+              ><textarea
+                id="ownStatus"
+                maxlength="80"
+                rows="2"
+                placeholder="Пара слов о твоём настроении…"
+              ></textarea>
+            </label>
+            <div class="media-edit-buttons">
+              <button id="avatarUploadBtn" class="secondary-btn">
+                📷 Сменить аватарку</button
+              ><button id="bannerUploadBtn" class="secondary-btn">
+                🖼 Сменить баннер
+              </button>
+            </div>
+            <input id="avatarInput" type="file" accept="image/*" hidden /><input
+              id="bannerInput"
+              type="file"
+              accept="image/*"
+              hidden
+            />
+          </section>
+        </div>
+        <div class="decor-footer">
+          <span id="decorSaved" class="muted">Выбор сохраняется сразу</span
+          ><button id="saveStatusBtn" class="primary-btn">
+            Сохранить статус
+          </button>
+        </div>
+      </div>
     </div>
-  </div>
 
-  <div id="callModal" class="call-modal" hidden>
-    <video id="remoteVideo" class="remote-video" autoplay playsinline></video>
-    <div id="callBackdrop" class="call-backdrop"></div>
-    <div class="call-top"><span class="glass call-quality">🔒 Личный звонок Smile</span></div>
-    <div id="callCenter" class="call-center"><div id="callAvatar"></div><h2 id="callName"></h2><p id="callStatus">Звоним…</p></div>
-    <video id="localVideo" class="local-video mirror" autoplay muted playsinline></video>
-    <div id="incomingControls" class="incoming-controls" hidden><button id="rejectIncoming" class="call-btn end"><span>✕</span><small>Отклонить</small></button><button id="acceptIncoming" class="call-btn accept"><span>✓</span><small>Принять</small></button></div>
-    <div id="activeCallControls" class="call-controls glass" hidden><button id="toggleMic" class="call-control">🎙<small>Микрофон</small></button><button id="toggleCamera" class="call-control">📷<small>Камера</small></button><button id="hangupBtn" class="call-control hangup">📞<small>Завершить</small></button></div>
-  </div>
+    <div id="roundModal" class="modal round-modal" hidden>
+      <div class="modal-card glass round-card">
+        <button id="roundCancel" class="modal-close icon-btn" type="button">
+          ×
+        </button>
+        <h2>Видеокружок</h2>
+        <p id="roundHint" class="muted">Улыбнись! Запись до 60 секунд</p>
+        <div id="roundStage" class="round-stage">
+          <video id="roundPreview" autoplay muted playsinline></video>
+          <div id="roundRing" class="record-ring"></div>
+          <div id="roundPlaceholder">📷<small>включаем камеру…</small></div>
+        </div>
+        <div id="roundTimer" class="round-timer">00:00 / 01:00</div>
+        <button
+          id="roundRecordBtn"
+          class="record-button"
+          type="button"
+          aria-label="Остановить запись"
+        >
+          <span></span>
+        </button>
+        <small class="muted"
+          >Нажми на квадрат, чтобы остановить и отправить</small
+        >
+      </div>
+    </div>
 
-  <div id="groupInfoModal" class="modal" hidden><div class="modal-card glass"><button class="modal-close icon-btn" type="button" data-close>×</button><div id="groupInfoContent"></div></div></div>
-  <div id="mediaModal" class="media-modal" hidden><button class="media-close icon-btn" data-close>×</button><div id="mediaContent"></div><a id="mediaDownload" class="glass" download>Скачать</a></div>
-  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
-  <div id="confirmModal" class="modal" hidden><div class="modal-card glass compact-card"><h2 id="confirmTitle">Точно?</h2><p id="confirmText" class="muted"></p><div class="dialog-actions"><button class="secondary-btn" data-close>Отмена</button><button id="confirmYes" class="primary-btn">Да</button></div></div></div>
+    <div id="callModal" class="call-modal" hidden>
+      <video id="remoteVideo" class="remote-video" autoplay playsinline></video>
+      <div id="callBackdrop" class="call-backdrop"></div>
+      <div class="call-top">
+        <span class="glass call-quality">🔒 Личный звонок Smile</span>
+      </div>
+      <div id="callCenter" class="call-center">
+        <div id="callAvatar"></div>
+        <h2 id="callName"></h2>
+        <p id="callStatus">Звоним…</p>
+      </div>
+      <video
+        id="localVideo"
+        class="local-video mirror"
+        autoplay
+        muted
+        playsinline
+      ></video>
+      <div id="incomingControls" class="incoming-controls" hidden>
+        <button id="rejectIncoming" class="call-btn end">
+          <span>✕</span><small>Отклонить</small></button
+        ><button id="acceptIncoming" class="call-btn accept">
+          <span>✓</span><small>Принять</small>
+        </button>
+      </div>
+      <div id="activeCallControls" class="call-controls glass" hidden>
+        <button id="toggleMic" class="call-control">
+          🎙<small>Микрофон</small></button
+        ><button id="toggleCamera" class="call-control">
+          📷<small>Камера</small></button
+        ><button id="hangupBtn" class="call-control hangup">
+          📞<small>Завершить</small>
+        </button>
+      </div>
+    </div>
 
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js"></script>
-</body>
+    <div id="groupInfoModal" class="modal" hidden>
+      <div class="modal-card glass">
+        <button class="modal-close icon-btn" type="button" data-close>×</button>
+        <div id="groupInfoContent"></div>
+      </div>
+    </div>
+    <div id="mediaModal" class="media-modal" hidden>
+      <button class="media-close icon-btn" data-close>×</button>
+      <div id="mediaContent"></div>
+      <a id="mediaDownload" class="glass" download>Скачать</a>
+    </div>
+    <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+    <div id="confirmModal" class="modal" hidden>
+      <div class="modal-card glass compact-card">
+        <h2 id="confirmTitle">Точно?</h2>
+        <p id="confirmText" class="muted"></p>
+        <div class="dialog-actions">
+          <button class="secondary-btn" data-close>Отмена</button
+          ><button id="confirmYes" class="primary-btn">Да</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/app.js"></script>
+  </body>
 </html>

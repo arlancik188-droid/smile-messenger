@@ -18,6 +18,7 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
@@ -86,8 +87,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.rgb(9, 11, 24));
-        getWindow().setNavigationBarColor(Color.rgb(9, 11, 24));
+        updateSystemBars("classic");
         buildLayout();
         createWebView();
         readIntent(getIntent());
@@ -95,14 +95,43 @@ public class MainActivity extends AppCompatActivity {
         discoverAndLoad(true);
     }
 
+    private void updateSystemBars(String theme) {
+        boolean dark = "redjohn".equals(theme);
+        int background;
+        if (dark) background = Color.rgb(8, 3, 4);
+        else if ("cyberpunk".equals(theme)) background = Color.rgb(231, 238, 244);
+        else if ("sakura".equals(theme)) background = Color.rgb(244, 233, 241);
+        else background = Color.rgb(234, 232, 243);
+        getWindow().setStatusBarColor(background);
+        // Нижняя панель продолжает тёмный rail макета и остаётся контрастной на Android 7.
+        getWindow().setNavigationBarColor(dark ? Color.rgb(8, 3, 4) : Color.rgb(41, 38, 56));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(dark ? 0 : WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS, mask);
+            }
+        } else {
+            int flags = getWindow().getDecorView().getSystemUiVisibility();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            if (dark) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            getWindow().getDecorView().setSystemUiVisibility(flags);
+        }
+        if (webView != null) webView.setBackgroundColor(background);
+    }
+
     private void buildLayout() {
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(9, 11, 24));
+        root.setBackgroundColor(Color.rgb(234, 232, 243));
         loadingView = new LinearLayout(this);
         loadingView.setOrientation(LinearLayout.VERTICAL);
         loadingView.setGravity(Gravity.CENTER);
         loadingView.setPadding(48, 48, 48, 48);
-        loadingView.setBackgroundColor(Color.rgb(9, 11, 24));
+        loadingView.setBackgroundColor(Color.rgb(234, 232, 243));
         TextView face = new TextView(this);
         face.setText("😊");
         face.setTextSize(68);
@@ -110,16 +139,17 @@ public class MainActivity extends AppCompatActivity {
         TextView title = new TextView(this);
         title.setText("Smile");
         title.setTextSize(34);
-        title.setTextColor(Color.WHITE);
+        title.setTextColor(Color.rgb(40, 37, 53));
         title.setGravity(Gravity.CENTER);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         loadingText = new TextView(this);
         loadingText.setText("Ищу сервер и подключаю…");
-        loadingText.setTextColor(Color.rgb(183, 178, 207));
+        loadingText.setTextColor(Color.rgb(153, 147, 165));
         loadingText.setTextSize(14);
         loadingText.setGravity(Gravity.CENTER);
         loadingText.setPadding(12, 28, 12, 20);
         ProgressBar progress = new ProgressBar(this);
+        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(165, 138, 235)));
         loadingView.addView(face);
         loadingView.addView(title);
         loadingView.addView(loadingText);
@@ -131,7 +161,7 @@ public class MainActivity extends AppCompatActivity {
     private void createWebView() {
         pageReady = false;
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.rgb(9, 11, 24));
+        webView.setBackgroundColor(Color.rgb(234, 232, 243));
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -144,7 +174,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        settings.setUserAgentString(settings.getUserAgentString() + " SmileAndroid/1.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " SmileAndroid/1.1");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
@@ -326,6 +356,11 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public String getNick() { return ServerFinder.prefs(MainActivity.this).getString("nick", ""); }
+
+        @JavascriptInterface
+        public void applyTheme(String theme) {
+            runOnUiThread(() -> updateSystemBars(theme));
+        }
 
         @JavascriptInterface
         public void keepScreenOn(boolean keep) {
