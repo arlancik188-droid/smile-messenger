@@ -1,0 +1,106 @@
+name: Smile — тесты и сборка APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-server:
+    name: Проверить сервер и веб-клиент
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  build-apk:
+    name: Собрать Android APK
+    needs: test-server
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_KEY: ${{ secrets.SMILE_KEYSTORE_BASE64 }}
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - name: Полный JDK 17 (включая jlink)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: wrapper
+      - name: Собрать и проверить APK
+        shell: bash
+        env:
+          SERVER_URL: ${{ vars.SMILE_SERVER_URL }}
+          CONFIG_URL_1: ${{ vars.SMILE_CONFIG_URL_1 }}
+          CONFIG_URL_2: ${{ vars.SMILE_CONFIG_URL_2 }}
+        run: |
+          chmod +x gradlew
+          ARGS=()
+          if [ -n "$SERVER_URL" ]; then ARGS+=("-PSMILE_SERVER_URL=$SERVER_URL"); fi
+          if [ -n "$CONFIG_URL_1" ]; then ARGS+=("-PSMILE_CONFIG_URL_1=$CONFIG_URL_1"); fi
+          if [ -n "$CONFIG_URL_2" ]; then ARGS+=("-PSMILE_CONFIG_URL_2=$CONFIG_URL_2"); fi
+          ./gradlew --no-daemon clean assembleDebug lintDebug "${ARGS[@]}"
+          : > /tmp/smile-build-args
+          if ((${#ARGS[@]})); then printf '%s\n' "${ARGS[@]}" > /tmp/smile-build-args; fi
+      - name: Собрать подписанную версию для обновлений
+        if: env.SIGNING_KEY != ''
+        shell: bash
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.SMILE_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.SMILE_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMILE_KEY_ALIAS }}
+        run: |
+          echo "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/smile-release.jks"
+          ARGS=()
+          if [ -s /tmp/smile-build-args ]; then mapfile -t ARGS < /tmp/smile-build-args; fi
+          ./gradlew --no-daemon assembleRelease "${ARGS[@]}" \
+            -PSMILE_KEYSTORE="$RUNNER_TEMP/smile-release.jks" \
+            -PSMILE_STORE_PASSWORD="$KEYSTORE_PASSWORD" \
+            -PSMILE_KEY_PASSWORD="$KEY_PASSWORD" \
+            -PSMILE_KEY_ALIAS="${KEY_ALIAS:-smile}"
+          rm -f "$RUNNER_TEMP/smile-release.jks"
+      - name: Положить APK с понятным именем
+        shell: bash
+        run: |
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk ../Smile.apk
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk ../Smile.apk
+          fi
+          cd ..
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then cp Smile.apk "Smile-${GITHUB_REF_NAME}.apk"; fi
+      - name: Сохранить APK в результатах сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smile-APK
+          path: Smile.apk
+          retention-days: 90
+      - name: Постоянная страница «Скачать APK» для версии
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Smile ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            Smile.apk
+            Smile-${{ github.ref_name }}.apk
