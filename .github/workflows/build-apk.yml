@@ -94,6 +94,18 @@ jobs:
           fi
           cd ..
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then cp Smile.apk "Smile-${GITHUB_REF_NAME}.apk"; fi
+      - name: Проверить подпись и встроенный адрес
+        if: env.SIGNING_KEY != ''
+        shell: bash
+        env:
+          EXPECTED_SERVER_URL: ${{ vars.SMILE_SERVER_URL }}
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs ../Smile.apk
+          if [ -n "$EXPECTED_SERVER_URL" ]; then
+            unzip -p ../Smile.apk classes.dex > "$RUNNER_TEMP/smile-classes.dex"
+            grep -aFq "$EXPECTED_SERVER_URL" "$RUNNER_TEMP/smile-classes.dex"
+            rm -f "$RUNNER_TEMP/smile-classes.dex"
+          fi
       - name: Сохранить APK в результатах сборки
         uses: actions/upload-artifact@v4
         with:

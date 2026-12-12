@@ -76,15 +76,14 @@ function emitAck(socket, event, payload) {
 }
 
 test('Smile: полный контракт REST + Socket.IO + сохранение после перезапуска', async (t) => {
-  await startServer();
+  const users = {};
+  let socketA, socketB, socketC, dmId, groupId, uploaded;
   t.after(async () => {
     socketA?.disconnect(); socketB?.disconnect(); socketC?.disconnect();
     await stopServer();
     fs.rmSync(temp, { recursive: true, force: true });
   });
-
-  const users = {};
-  let socketA, socketB, socketC, dmId, groupId, uploaded;
+  await startServer();
 
   await t.test('health-check и защищённые методы', async () => {
     const stats = await request('/api/stats');

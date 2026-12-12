@@ -23,6 +23,9 @@
 | APK Android 7+, package/version/permissions | ✅ | AGP 8.5.2 / Gradle 8.7 / полный JDK 17; `minSdk 24`, `targetSdk 34`, `com.smile.messenger`, 1.0; подпись v2 проверена `apksigner` |
 | Android Lint и release-сборка | ✅ | `assembleDebug`, `lintDebug` (**0 errors**), подписанный `assembleRelease` |
 | Java-совместимость фонового сервиса | ✅ | Отдельный JVM smoke на точной `io.socket:socket.io-client:2.1.1`: auth, `chat:new`, `msg:new`, `call:invite` |
+| GitHub Actions на чистом runner | ✅ | Run `48999790431`: серверные тесты, Debug APK и Android Lint успешно завершены в облаке |
+| Живой production-сервер Render | ✅ | `https://smile-messenger.onrender.com`: `/api/stats` и SPA → HTTP 200; Socket.IO handshake → HTTP 200 с WebSocket upgrade |
+| Оба Drive-зеркала | ✅ | Публичные прямые ссылки скачаны без авторизации с User-Agent `Smile-Android/1.0`; JSON разобран, каждый адрес подтверждён через `/api/stats` → `users` |
 
 Итоговые локальные команды завершились успешно:
 
