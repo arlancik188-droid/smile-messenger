@@ -1,6 +1,6 @@
 # Приёмка Smile 1.1 — светлый редизайн
 
-Дата проверки: **12 декабря 2026**. База кода: рабочий Smile 1.0 (`28980c0`), визуальный ориентир: пользовательский `smile-design.html`.
+Дата проверки: **12 декабря 2026**. База кода: рабочий Smile 1.0 (`28980c0`), реализация 1.1: коммит **`9affded`**, визуальный ориентир: пользовательский `smile-design.html`.
 
 > **Граница проверки:** функциональность, браузерный UI и подписанный Android APK 1.1 проверены локально. Production Render и публичный GitHub Release намеренно оставлены на **v1.0.0**: redeploy бесплатного Render без предварительного переноса/сохранения `server/data` и `server/uploads` уничтожит данные на временной файловой системе.
 
@@ -32,6 +32,8 @@
 | Ключ обновления и встроенная конфигурация | ✅ | Certificate SHA-256 совпадает с v1.0: `7d70e679e519157aa64e286f888ddffb90a81b4ac308e9a0f309b089615b7977`; в DEX найдены production URL, оба Drive ID, `SmileAndroid/1.1`, `applyTheme`; CRC ZIP и светлый `assets/offline.html` проверены |
 | Java Socket.IO 2.1.1 | ✅ | JVM smoke: auth, `chat:new`, `msg:new`, `call:invite` — **OK**, **47 мс** |
 | Workflow syntax | ✅ | `actionlint -color=false .github/workflows/build-apk.yml` — без ошибок |
+| GitHub Actions 1.1 на чистом runner | ✅ | Run **49014537905** на `9affded`: server `npm ci`/check/test — **11 с**, Android Debug + Lint + signed Release + проверка подписи/URL — **1 мин 47 с**, весь run `success`; Release-шаг без тега пропущен |
+| Совпадение локального и CI APK | ✅ | Оба файла **2 843 717 байт**, versionCode 2 / 1.1 и один сертификат; все **397 payload-entries** имеют одинаковые CRC (различаются только подписи/время подписания). CI APK SHA-256: `075270e7e4846fbb14d9a8ae85a5708227a1cb53745c4497cf1aeefb4c2dc249` |
 
 ### Проверочный APK 1.1 — не публичный Release
 
@@ -54,7 +56,7 @@
 
 - GitHub Actions: runs **48999790431**, **49003759828**, **49003762352** — `success`.
 - Release APK v1.0: **2 842 837 байт**, SHA-256 `53ee997654d7ac98a8038ee40a36510046a6615160c329f3d4262bcf69d45d65`, v2-подпись тем же сертификатом.
-- `https://smile-messenger.onrender.com`: `/api/stats`, SPA и Socket.IO handshake отвечали HTTP 200; мобильный Chromium открыл production auth без ошибок.
+- `https://smile-messenger.onrender.com`: `/api/stats`, SPA и Socket.IO handshake отвечали HTTP 200; мобильный Chromium открыл production auth без ошибок. После push 1.1 с `[skip render]` повторная read-only проверка подтвердила старый `theme-color #0b0b18` (production не переразвёрнут); в живой базе уже **4 users / 1 chat / 10 messages**, и они не изменялись.
 - Оба публичных Drive JSON-зеркала скачивались анонимно и вели на рабочий `/api/stats`.
 
 ## Что по-прежнему требует живого аккаунта и физических телефонов
