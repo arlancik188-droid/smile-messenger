@@ -1,0 +1,69 @@
+plugins {
+    id 'com.android.application'
+}
+
+def smileServerUrl = (project.findProperty('SMILE_SERVER_URL') ?: '').toString()
+def smileConfig1 = (project.findProperty('SMILE_CONFIG_URL_1') ?: '').toString()
+def smileConfig2 = (project.findProperty('SMILE_CONFIG_URL_2') ?: '').toString()
+def quoteJava = { String value -> '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"' }
+
+android {
+    namespace 'com.smile.messenger'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.smile.messenger'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        buildConfigField 'String', 'DEFAULT_SERVER_URL', quoteJava(smileServerUrl)
+        buildConfigField 'String', 'CONFIG_URL_1', quoteJava(smileConfig1)
+        buildConfigField 'String', 'CONFIG_URL_2', quoteJava(smileConfig2)
+    }
+
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            def keystore = project.findProperty('SMILE_KEYSTORE')
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword project.findProperty('SMILE_STORE_PASSWORD')
+                keyAlias project.findProperty('SMILE_KEY_ALIAS') ?: 'smile'
+                keyPassword project.findProperty('SMILE_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '' }
+        release {
+            if (project.findProperty('SMILE_KEYSTORE')) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // socket.io-client pulls mixed Kotlin 1.8.22 / 1.6.0 artifacts; align all three.
+    configurations.all {
+        resolutionStrategy.force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22',
+                'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22',
+                'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+    }
+    packaging {
+        resources {
+            excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*']
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core:1.13.1'
+    implementation('io.socket:socket.io-client:2.1.1') {
+        exclude group: 'org.json', module: 'json'
+    }
+}

@@ -1,0 +1,12 @@
+services:
+  smile:
+    build: .
+    container_name: smile-messenger
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./server/data:/app/server/data
+      - ./server/uploads:/app/server/uploads
+    environment:
+      NODE_ENV: production

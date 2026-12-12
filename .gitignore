@@ -1,0 +1,29 @@
+# Runtime data (never commit private messages or passwords)
+server/data/
+server/uploads/
+server/.env
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.jks
+*.keystore
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local test artifacts
+artifacts/
+*.log

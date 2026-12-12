@@ -1,0 +1,9 @@
+.git
+.github
+android
+artifacts
+**/node_modules
+server/data
+server/uploads
+*.log
+README.md
