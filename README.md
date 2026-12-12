@@ -2,6 +2,8 @@
 
 Smile — это личные и групповые чаты, видеокружки, фото и файлы, аудио- и видеозвонки, живые украшения профиля и отдельная фирменная пачка **«Менталист / Кровавый Джон»** 🩸.
 
+**[⬇️ Скачать Smile 1.0 APK](https://github.com/arlancik188-droid/smile-messenger/releases/latest/download/Smile.apk)** · **[🌐 Открыть веб-версию](https://smile-messenger.onrender.com)** · **[📦 Release v1.0.0](https://github.com/arlancik188-droid/smile-messenger/releases/tag/v1.0.0)**
+
 Проект состоит из трёх частей, которые уже стыкуются по одному API:
 
 - **Сервер** — Node.js 20, Express, Socket.IO и загрузка файлов через Multer. Внешняя база данных не нужна.

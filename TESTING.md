@@ -1,6 +1,6 @@
 # Приёмка Smile 1.0
 
-Дата локальной проверки: **12 декабря 2026**.
+Дата локальной, облачной и production-проверки: **12 декабря 2026**.
 
 ## Что реально запущено и проверено
 
@@ -23,8 +23,9 @@
 | APK Android 7+, package/version/permissions | ✅ | AGP 8.5.2 / Gradle 8.7 / полный JDK 17; `minSdk 24`, `targetSdk 34`, `com.smile.messenger`, 1.0; подпись v2 проверена `apksigner` |
 | Android Lint и release-сборка | ✅ | `assembleDebug`, `lintDebug` (**0 errors**), подписанный `assembleRelease` |
 | Java-совместимость фонового сервиса | ✅ | Отдельный JVM smoke на точной `io.socket:socket.io-client:2.1.1`: auth, `chat:new`, `msg:new`, `call:invite` |
-| GitHub Actions на чистом runner | ✅ | Run `48999790431`: серверные тесты, Debug APK и Android Lint успешно завершены в облаке |
-| Живой production-сервер Render | ✅ | `https://smile-messenger.onrender.com`: `/api/stats` и SPA → HTTP 200; Socket.IO handshake → HTTP 200 с WebSocket upgrade |
+| GitHub Actions на чистом runner | ✅ | Runs `48999790431`, `49003759828` и tag Release `49003762352`: тесты, Debug APK, Lint, подписанный Release и GitHub Release — все `success` |
+| Финальный APK без ввода адреса | ✅ | Скачан без авторизации через `releases/latest/download/Smile.apk` → HTTP 200; 2 842 837 байт; v2-подпись и сертификат сверены; server URL + оба Drive ID найдены в `classes.dex`; SHA-256 `53ee997654d7ac98a8038ee40a36510046a6615160c329f3d4262bcf69d45d65` |
+| Живой production-сервер Render | ✅ | `https://smile-messenger.onrender.com`: `/api/stats` и SPA → HTTP 200; Socket.IO handshake → HTTP 200 с WebSocket upgrade; чистый мобильный Chromium по HTTPS открыл auth UI без console/page errors |
 | Оба Drive-зеркала | ✅ | Публичные прямые ссылки скачаны без авторизации с User-Agent `Smile-Android/1.0`; JSON разобран, каждый адрес подтверждён через `/api/stats` → `users` |
 
 Итоговые локальные команды завершились успешно:
@@ -41,7 +42,7 @@
 - 📱 Пул сообщения и полноэкранный звонок при **смахнутом/закрытом процессе** на конкретных прошивках Xiaomi / Samsung / Huawei, а также старт после перезагрузки телефона. Код `ChatService`, каналов, full-screen intent и `BootReceiver` собран, но нужен прогон на устройствах и «Батарея → Без ограничений».
 - 📱 Аудио/видео **между двумя физическими телефонами в разных сетях**. WebRTC-медиа уже проверены между двумя клиентами; для строгого мобильного NAT может понадобиться TURN.
 - 📱 Запуск на реальном Android 7 и актуальном Android System WebView. Проверены совместимость SDK/манифеста и сборка, но не каждое железо.
-- ☁️ Финальный APK **без поля адреса** после получения постоянного `https://…onrender.com`: адрес вшивается в `DEFAULT_SERVER_URL`, затем повторяются health-check и release-сборка.
-- ☁️ Засыпание/пробуждение бесплатного Render на живом домене.
+- 📱 Установка Release APK на физическом телефоне и повторный вход после перезагрузки именно этой прошивки Android. Файл, манифест, SDK, подпись и встроенная конфигурация проверены, но железо подменить нельзя.
+- ☁️ Засыпание после 15 минут полного простоя и холодное пробуждение бесплатного Render на живом домене; тёплый production отвечал за 0,07–0,12 с.
 
 Подробные шаги для владельца и друзей — в [README.md](README.md).
