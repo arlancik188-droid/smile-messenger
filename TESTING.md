@@ -1,8 +1,8 @@
 # Приёмка Smile 1.2 — staging-кандидат
 
-Дата протокола: **14 декабря 2026**. База репозитория: **`1c6970c`**; результаты относятся к staging-коммиту Smile 1.2, содержащему этот протокол.
+Дата протокола: **14 декабря 2026**. База репозитория: **`1c6970c`**; код Smile 1.2 — **`0109009`**, финальный CI/Docker gate — **`7b5fa21`**.
 
-> **Граница проверки:** локальный сервер, production-CSP preview, точный Android Socket.IO-клиент и подписанный APK 1.2 проверены. Production `smile-messenger.onrender.com`, оба публичных config-зеркала, `/home/user/Smile.apk` и GitHub Release `v1.0.0` не изменялись. Живой Render + Google Drive ещё требует OAuth и отдельного staging-деплоя по [STAGING.md](STAGING.md).
+> **Граница проверки:** локальный сервер, production-CSP preview, точный Android Socket.IO-клиент, реальный Docker container в CI и подписанный APK 1.2 проверены. Production `smile-messenger.onrender.com`, оба публичных config-зеркала, `/home/user/Smile.apk` и GitHub Release `v1.0.0` не изменялись. Живой Render + Google Drive ещё требует OAuth и отдельного staging-деплоя по [STAGING.md](STAGING.md).
 
 ## 1. Сервер, хранилище и безопасность
 
@@ -45,7 +45,8 @@
 ## 4. Подписанный APK 1.2 — не публичный Release
 
 - Файл: `artifacts/Smile-1.2-preview.apk`; размер **2 846 281 байт**; SHA-256 **`72159e37e8d974ccada611e771e7a8c747548f45e03f4d1c178a6ca6d532d4ad`**.
-- Полный отчёт подписи/метаданных: `artifacts/Smile-1.2-APK-verification.txt`; CRC и размеры всех **398** payload-entries сохранены в `artifacts/Smile-1.2-payload-crc.json` для сравнения с CI APK.
+- APK финального CI run: `artifacts/Smile-1.2-ci-7b5fa21.apk`; размер также **2 846 281 байт**; SHA-256 **`80cc6a06e231401094938b63835724dfd2e2b6c79846b907c32e9f5233e57798`**. Подписной блок отличается временем подписания, а все **398 payload-entries** совпали с локальным APK по CRC32 и размеру.
+- Полный отчёт подписи/метаданных: `artifacts/Smile-1.2-APK-verification.txt`; CRC и размеры всех **398** payload-entries сохранены в `artifacts/Smile-1.2-payload-crc.json`.
 - Package: `com.smile.messenger`; **versionName `1.2`, versionCode `3`**; minSdk **24**, target/compile SDK **34**.
 - Подпись: **APK Signature Scheme v2**, один RSA-2048 signer; SHA-256 сертификата **`7d70e679e519157aa64e286f888ddffb90a81b4ac308e9a0f309b089615b7977`** — тот же, что у предыдущих версий.
 - ZIP integrity: ошибок нет; встроены production URL, `SmileAndroid/1.2`, native audio bridge, обработка `password_change_required` и уведомление «Голосовое сообщение».
@@ -54,19 +55,19 @@
 ## 5. Контейнер и CI
 
 - `Dockerfile` копирует и `server.js`, и `driveStore.js`, запускает Node 20 от непривилегированного `node`, объявляет volumes и `/api/health` healthcheck. Compose передаёт все Drive/owner переменные из `.env`.
-- В sandbox **нет Docker/Podman daemon**, поэтому фактические `docker build` и старт контейнера не выдаются за проверенные; их нужно выполнить на машине с Docker по [README.md](README.md).
-- `.github/workflows/build-apk.yml` включает backend-тесты → две Chromium-приёмки на production CSP → Android Debug/Lint → signed Release при наличии Secrets. Playwright закреплён в `scripts/requirements.txt`; actionlint чист.
+- В sandbox нет Docker daemon, поэтому реальный container gate добавлен в GitHub Actions и пройден: `docker build` → старт от `node` → Docker health `healthy` → загрузка `driveStore.js` → production CSP → регистрация → `docker restart` → старый Bearer token и `/api/stats {users:1}` сохранились. Время job: **20 s**.
+- Полный финальный run [**49340369774**](https://github.com/arlancik188-droid/smile-messenger/actions/runs/49340369774) на `7b5fa21` — **success**: server **8 s**, обе Chromium-приёмки **1 m 27 s**, Docker **20 s**, Android Debug/Lint/signed Release **1 m 40 s**. Предшествующий run **49338734963** на коде `0109009` также success; промежуточный run **49339855071** поймал опечатку `password` вместо `pass` только в новом Docker smoke payload и был исправлен.
+- APK из run **49340369774** скачан и повторно проверен: тот же сертификат, versionCode 3 / 1.2, размер 2 846 281 байт и **398 / 398** совпадающих payload CRC32+size с локальным APK.
+- Playwright закреплён в `scripts/requirements.txt`; actionlint и `git diff --check` чисты. Остаются только информационные GitHub runner annotations о переводе older action major versions с внутреннего Node 20 на Node 24; ошибок workflow нет.
 
 ## 6. Что остаётся для внешней приёмки
 
-1. **Реальный Google Drive + Render staging:** выполнить OAuth и пункты 1–3 [STAGING.md](STAGING.md); подтвердить ручной snapshot, `pending: 0`, восстановление БД и вложений после нового ephemeral-диска. Mocked Drive не заменяет живой OAuth/сеть/квоты.
-2. **GitHub Actions:** прогнать полный workflow после staging-коммита и сравнить сертификат, метаданные и CRC payload CI APK с локальным кандидатом.
-3. **Два физических Android-телефона:** установка поверх старой версии; сообщения и full-screen звонок при смахнутом процессе/после перезагрузки; маршруты ухо ↔ громкая связь ↔ Bluetooth; голосовые/кружки в актуальном WebView; аудио/видео между разными сетями (для строгого NAT может потребоваться TURN).
-4. **Docker-хост:** `docker compose up -d --build` и проверка healthcheck/volumes.
-5. **Production cutover — только после отдельного подтверждения:** предварительно выгрузить текущие `db.json` и `uploads/`, проверить хеши и старый вход/вложение в новом контуре. Только затем менять config-зеркала, production URL, `/home/user/Smile.apk` и публичный Release.
+1. **Реальный Google Drive + Render staging:** выполнить OAuth и пункты 1–3 [STAGING.md](STAGING.md); подтвердить ручной snapshot, `pending: 0`, восстановление БД и вложений после нового ephemeral-диска. Mocked Drive и локальный Docker volume не заменяют живой OAuth/сеть/квоты Google Drive.
+2. **Два физических Android-телефона:** установка поверх старой версии; сообщения и full-screen звонок при смахнутом процессе/после перезагрузки; маршруты ухо ↔ громкая связь ↔ Bluetooth; голосовые/кружки в актуальном WebView; аудио/видео между разными сетями (для строгого NAT может потребоваться TURN).
+3. **Production cutover — только после отдельного подтверждения:** предварительно выгрузить текущие `db.json` и `uploads/`, проверить хеши и старый вход/вложение в новом контуре. Только затем менять config-зеркала, production URL, `/home/user/Smile.apk` и публичный Release.
 
 ## Ранее подтверждённый baseline
 
 - v1.0.0: commit `14adde4`, docs `28980c0`; Actions **48999790431**, **49003759828**, **49003762352** — success.
 - v1.1: commit `9affded`, docs `1c6970c`; Actions **49014537905** — success; Debug/Lint/signed Release и 397 payload CRC проверены.
-- Read-only проверка production после подготовки 1.2: старый `theme-color #0b0b18` сохранён; тестовые staging-аккаунты в production не создавались.
+- Read-only проверки production до и после push 1.2: старый `theme-color #0b0b18` и счётчики **5 users / 6 chats / 13 messages** сохранены; тестовые staging-аккаунты в production не создавались.

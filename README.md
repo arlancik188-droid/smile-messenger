@@ -4,7 +4,7 @@ Smile — личные и групповые чаты, голосовые соо
 
 **[⬇️ Стабильный Smile APK](https://github.com/arlancik188-droid/smile-messenger/releases/latest/download/Smile.apk)** · **[🌐 Production Smile](https://smile-messenger.onrender.com)** · **[📦 Release v1.0.0](https://github.com/arlancik188-droid/smile-messenger/releases/tag/v1.0.0)** · **[☁️ Запуск staging 1.2](STAGING.md)**
 
-> **Статус на 14 декабря 2026:** код **Smile 1.2** проверен локально и в изолированном preview `:3100`. Публичный Render и Release намеренно остаются на **v1.0.0**. Следующий внешний шаг — отдельный Render staging с OAuth Google Drive по [STAGING.md](STAGING.md); production не переключается до проверки восстановления и резервного копирования старых данных.
+> **Статус на 14 декабря 2026:** код **Smile 1.2** проверен локально, в изолированном preview `:3100` и полном [GitHub Actions gate 49340369774](https://github.com/arlancik188-droid/smile-messenger/actions/runs/49340369774), включая реальный Docker startup/restart и signed APK. Публичный Render и Release намеренно остаются на **v1.0.0**. Следующий внешний шаг — отдельный Render staging с OAuth Google Drive по [STAGING.md](STAGING.md); production не переключается до проверки восстановления и резервного копирования старых данных.
 
 ## Что нового в 1.2
 
