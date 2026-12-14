@@ -113,8 +113,9 @@ Android сначала читает два HTTPS JSON‑зеркала (`SMILE_C
 
 1. `npm ci`, syntax check и **20** серверных/Drive/security тестов;
 2. две независимые Chromium‑приёмки на production‑mode CSP;
-3. Android Debug + Lint и, при Secrets, signed Release с проверкой подписи/URL;
-4. артефакт `Smile.apk`, а на теге `v*` — GitHub Release.
+3. реальный Docker build → non‑root startup/healthcheck → регистрация → restart → проверка сохранённой сессии;
+4. Android Debug + Lint и, при Secrets, signed Release с проверкой подписи/URL;
+5. артефакт `Smile.apk`, а на теге `v*` — GitHub Release.
 
 Production Render имеет `autoDeploy: false`; staging использует `render.staging.yaml` и namespace `smile-staging`.
 

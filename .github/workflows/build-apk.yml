@@ -76,9 +76,52 @@ jobs:
           path: artifacts/*.png
           retention-days: 14
 
+  docker-smoke:
+    name: Собрать Docker image и проверить запуск
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker build → health → restart с сохранением сессии
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build -t smile:1.2-ci .
+          docker run -d --name smile-ci \
+            -p 127.0.0.1:3210:3000 \
+            -e NODE_ENV=production \
+            -e SMILE_REQUIRE_DRIVE=false \
+            -e SMILE_OWNER_SETUP_KEY=docker-ci-owner-key-32-chars-minimum \
+            smile:1.2-ci >/dev/null
+          trap 'docker logs smile-ci || true; docker rm -f smile-ci >/dev/null 2>&1 || true' EXIT
+          for i in {1..90}; do
+            STATUS=$(docker inspect -f '{{.State.Health.Status}}' smile-ci)
+            if [ "$STATUS" = healthy ]; then break; fi
+            if [ "$STATUS" = unhealthy ] || [ "$i" = 90 ]; then
+              echo "Container health: $STATUS" >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          test "$(docker inspect -f '{{.Config.User}}' smile-ci)" = node
+          docker exec smile-ci node -e "require('./driveStore.js'); console.log('driveStore.js loaded as node user')"
+          curl -fsSI http://127.0.0.1:3210/ | grep -Fi "content-security-policy: default-src 'self'"
+          TOKEN=$(curl -fsS http://127.0.0.1:3210/api/register \
+            -H 'Content-Type: application/json' \
+            -d '{"nick":"DockerCi","password":"docker-ci-secret"}' | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).token')
+          test -n "$TOKEN"
+          docker restart smile-ci >/dev/null
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:3210/api/health >/dev/null 2>&1; then break; fi
+            if [ "$i" = 60 ]; then exit 1; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3210/api/chats -H "Authorization: Bearer $TOKEN" >/dev/null
+          curl -fsS http://127.0.0.1:3210/api/stats | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s);if(v.users!==1)process.exit(1);console.log("Docker restart preserved user:",v)})'
+
   build-apk:
     name: Собрать Android APK
-    needs: [test-server, browser-e2e]
+    needs: [test-server, browser-e2e, docker-smoke]
     runs-on: ubuntu-latest
     env:
       SIGNING_KEY: ${{ secrets.SMILE_KEYSTORE_BASE64 }}
@@ -88,7 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Полный JDK 17 (включая jlink)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
