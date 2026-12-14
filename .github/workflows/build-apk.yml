@@ -27,9 +27,58 @@ jobs:
       - run: npm run check
       - run: npm test
 
+  browser-e2e:
+    name: Два браузера — чаты, медиа, WebRTC и владелец
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - run: npm ci --prefix server
+      - run: python3 -m pip install -r scripts/requirements.txt
+      - run: python3 -m playwright install --with-deps chromium
+      - name: Запустить production-mode сервер и обе браузерные приёмки
+        shell: bash
+        run: |
+          (
+            cd server
+            NODE_ENV=production PORT=3100 \
+              DATA_DIR=/tmp/smile-ci-data UPLOAD_DIR=/tmp/smile-ci-uploads \
+              SMILE_OWNER_SETUP_KEY=ci-owner-setup-key-32-chars-minimum \
+              node server.js > /tmp/smile-ci-server.log 2>&1
+          ) &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:3100/api/health >/dev/null; then break; fi
+            sleep 0.25
+          done
+          curl -fsS http://127.0.0.1:3100/api/health
+          SMILE_TEST_URL=http://127.0.0.1:3100 python3 scripts/browser_e2e.py
+          python3 scripts/owner_browser_e2e.py
+      - name: Показать лог сервера при ошибке
+        if: failure()
+        run: cat /tmp/smile-ci-server.log || true
+      - name: Сохранить браузерные скриншоты при ошибке
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-artifacts
+          path: artifacts/*.png
+          retention-days: 14
+
   build-apk:
     name: Собрать Android APK
-    needs: test-server
+    needs: [test-server, browser-e2e]
     runs-on: ubuntu-latest
     env:
       SIGNING_KEY: ${{ secrets.SMILE_KEYSTORE_BASE64 }}
@@ -71,19 +120,16 @@ jobs:
         if: env.SIGNING_KEY != ''
         shell: bash
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.SMILE_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.SMILE_KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.SMILE_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_SMILE_STORE_PASSWORD: ${{ secrets.SMILE_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_SMILE_KEY_PASSWORD: ${{ secrets.SMILE_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_SMILE_KEY_ALIAS: ${{ secrets.SMILE_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_SMILE_KEYSTORE: ${{ runner.temp }}/smile-release.jks
         run: |
-          echo "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/smile-release.jks"
+          echo "$SIGNING_KEY" | base64 --decode > "$ORG_GRADLE_PROJECT_SMILE_KEYSTORE"
           ARGS=()
           if [ -s /tmp/smile-build-args ]; then mapfile -t ARGS < /tmp/smile-build-args; fi
-          ./gradlew --no-daemon assembleRelease "${ARGS[@]}" \
-            -PSMILE_KEYSTORE="$RUNNER_TEMP/smile-release.jks" \
-            -PSMILE_STORE_PASSWORD="$KEYSTORE_PASSWORD" \
-            -PSMILE_KEY_PASSWORD="$KEY_PASSWORD" \
-            -PSMILE_KEY_ALIAS="${KEY_ALIAS:-smile}"
-          rm -f "$RUNNER_TEMP/smile-release.jks"
+          ./gradlew --no-daemon assembleRelease "${ARGS[@]}"
+          rm -f "$ORG_GRADLE_PROJECT_SMILE_KEYSTORE"
       - name: Положить APK с понятным именем
         shell: bash
         run: |

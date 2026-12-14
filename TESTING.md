@@ -1,72 +1,72 @@
-# Приёмка Smile 1.1 — светлый редизайн
+# Приёмка Smile 1.2 — staging-кандидат
 
-Дата проверки: **12 декабря 2026**. База кода: рабочий Smile 1.0 (`28980c0`), реализация 1.1: коммит **`9affded`**, визуальный ориентир: пользовательский `smile-design.html`.
+Дата протокола: **14 декабря 2026**. База репозитория: **`1c6970c`**; результаты относятся к staging-коммиту Smile 1.2, содержащему этот протокол.
 
-> **Граница проверки:** функциональность, браузерный UI и подписанный Android APK 1.1 проверены локально. Production Render и публичный GitHub Release намеренно оставлены на **v1.0.0**: redeploy бесплатного Render без предварительного переноса/сохранения `server/data` и `server/uploads` уничтожит данные на временной файловой системе.
+> **Граница проверки:** локальный сервер, production-CSP preview, точный Android Socket.IO-клиент и подписанный APK 1.2 проверены. Production `smile-messenger.onrender.com`, оба публичных config-зеркала, `/home/user/Smile.apk` и GitHub Release `v1.0.0` не изменялись. Живой Render + Google Drive ещё требует OAuth и отдельного staging-деплоя по [STAGING.md](STAGING.md).
 
-## Что проверено в версии 1.1
+## 1. Сервер, хранилище и безопасность
 
-| Пункт | Результат | Как проверено |
+| Проверка | Результат | Метод / показатель |
 |---|---|---|
-| Каркас концепта на компьютере | ✅ | Реальные вычисленные размеры в Chromium: rail **76 px**, sidebar **330 px**, переписка; пузырь own — `rgb(165, 138, 235)` / `#a58aeb`; колонка сообщений и composer ограничена **780 px** |
-| Мобильная навигация концепта | ✅ | На **390 px**: rail **58 px**, sidebar **332 px**; открытый чат скрывает rail/sidebar и занимает весь экран; «‹» возвращает к списку |
-| Границы адаптива | ✅ | Автопроверки **320 / 720 / 740 / 721 / 1280 px**; нет горизонтального overflow, кнопки звонка/информации/отправки остаются внутри экрана; старые CSS/JS breakpoint `760` заменены на единый **720 px** |
-| Активный диалог на компьютере | ✅ | При переходе с телефона на desktop и при восстановлении сессии открывается последний выбранный или самый свежий чат |
-| Пастельные аватары и онлайн | ✅ | Палитра концепта, одна/две буквы ника, squircle 16 px, мини-аватары входящих сообщений 29 px и точки онлайна в списке/шапке; рамки профиля продолжают работать поверх них |
-| Рабочая вкладка «Звонки» | ✅ | Список реальных друзей; кнопка `data-call-video="false"` открыла нужный DM и запустила настоящий аудиозвонок, второй клиент принял MediaStream; видеозвонок из шапки также проверен |
-| Поиск и пустое состояние | ✅ | Фильтрация до одного чата, вывод «Чаты не найдены», возврат списка; адаптированные заголовки/placeholders вкладок |
-| Эмодзи и composer концепта | ✅ | Порядок attach → textarea → emoji → video note → send; клик по панели вставил `😊` в textarea; placeholder не переносится на узком экране |
-| Доставка, ссылки, ✓✓, typing | ✅ | Два независимых браузерных клиента: серия прогонов **74–106 мс** (< 1 с), кликабельная ссылка, `msg:read`, ✓✓ и «печатает…» |
-| Фото, файл и видеокружок | ✅ | PNG с превью, файл с кириллическим именем; реальный `MediaRecorder` с тестовой камерой/микрофоном → WebM upload → круглое воспроизведение со звуком |
-| Автостоп кружка 60 секунд | ✅ (baseline + регрессия кода) | На v1.0 отдельный реальный прогон завершился автостопом/upload через **60,4 с** и сообщением `01:00`; recorder-код в 1.1 не менялся, полный короткий цикл после редизайна повторно пройден |
-| Группа и имена отправителей | ✅ | Группа создана у двух клиентов, у получателя виден цветной ник; серверный лимит до 10 участников проверен интеграционным тестом |
-| WebRTC видео и аудио | ✅ | Invite/accept/offer/ICE/answer, двусторонние MediaStream, удалённое видео, PiP, mic/camera/end; быстрый аудиозвонок из новой вкладки |
-| «Менталист / Кровавый Джон» и темы | ✅ | Пачка Red John: тёмно-красная тема, рамка, 🩸, глитч, капли и 3 видимых светящихся лица; возврат к светлой Classic; цвета логотипа/кнопки/бейджа следуют теме |
-| Постоянный вход | ✅ | Reload восстанавливает Bearer-сессию и выбранную тему без auth-экрана; REST/БД отдельно переживают полный перезапуск Node |
-| Внешние скрипты макета | ✅ исключены | Cloudflare beacon/challenge и демо-логика `smile-design.html` не переносились; в SPA нет внешних script/stylesheet/font dependencies |
-| REST + Socket.IO + БД | ✅ | `npm test`: **10/10 passed**, финальный прогон **8,03 с**, доставка Node **2,3 мс** |
-| Браузерная приёмка | ✅ | `python3 scripts/browser_e2e.py`: **ALL BROWSER ACCEPTANCE CHECKS PASSED**, `pageerror`/console errors — **0** |
-| Android-совместимость темы | ✅ | Светлые loading/offline/system bars, тёмный navigation rail, динамический `Android.applyTheme(theme)`; старый bridge без нового метода безопасно игнорирует вызов |
-| Android Lint и Debug APK | ✅ | JDK 17 / SDK 34 / Gradle 8.7: `assembleDebug lintDebug` — **BUILD SUCCESSFUL**, **0 errors**; найденный API 27 XML-атрибут убран для Android 7 (`minSdk 24`) |
-| Подписанный APK 1.1 (preview) | ✅ | `assembleRelease` — **BUILD SUCCESSFUL**; `com.smile.messenger`, **versionCode 2 / versionName 1.1**, minSdk 24 / targetSdk 34; v2-подпись валидна |
-| Ключ обновления и встроенная конфигурация | ✅ | Certificate SHA-256 совпадает с v1.0: `7d70e679e519157aa64e286f888ddffb90a81b4ac308e9a0f309b089615b7977`; в DEX найдены production URL, оба Drive ID, `SmileAndroid/1.1`, `applyTheme`; CRC ZIP и светлый `assets/offline.html` проверены |
-| Java Socket.IO 2.1.1 | ✅ | JVM smoke: auth, `chat:new`, `msg:new`, `call:invite` — **OK**, **47 мс** |
-| Workflow syntax | ✅ | `actionlint -color=false .github/workflows/build-apk.yml` — без ошибок |
-| GitHub Actions 1.1 на чистом runner | ✅ | Run **49014537905** на `9affded`: server `npm ci`/check/test — **11 с**, Android Debug + Lint + signed Release + проверка подписи/URL — **1 мин 47 с**, весь run `success`; Release-шаг без тега пропущен |
-| Совпадение локального и CI APK | ✅ | Оба файла **2 843 717 байт**, versionCode 2 / 1.1 и один сертификат; все **397 payload-entries** имеют одинаковые CRC (различаются только подписи/время подписания). CI APK SHA-256: `075270e7e4846fbb14d9a8ae85a5708227a1cb53745c4497cf1aeefb4c2dc249` |
+| Syntax и формат патча | ✅ | `npm run check --prefix server`, `git diff --check`, YAML/actionlint |
+| Backend / security / mocked Drive | ✅ **20 / 20** | `npm test --prefix server`; REST, Socket.IO, миграция v1, restore/backfill/retry, приватность admin API |
+| Задержка Socket.IO | ✅ | **4.3 ms** в финальном интеграционном прогоне; **114 ms** личное сообщение между двумя Chromium-клиентами; **4 ms** полный JVM smoke |
+| Production-режим и security headers | ✅ | `NODE_ENV=production`, строгий CSP `script-src 'self'` без `unsafe-eval`, `Cache-Control: no-cache`, Permissions-Policy, `/api/health` |
+| Атомарный профиль | ✅ | Последняя ревизия выигрывает при параллельных изменениях; отправленная `badges` остаётся единственным источником главного badge |
+| Модерация без чтения переписки | ✅ | Блок/разблок, отзыв сессий, временный пароль, приватный аудит; REST/Socket закрыты до смены пароля; тела DM, токены и хеши не возвращаются |
+| Владелец | ✅ | Только точный латинский `ApJIaH`; одноразовый bootstrap; повтор — **409** |
 
-### Проверочный APK 1.1 — не публичный Release
+## 2. Браузерная приёмка на production CSP
 
-- Локальный файл: `artifacts/Smile-1.1-preview.apk` (папка `artifacts/` не входит в Git/source ZIP).
-- Размер: **2 843 717 байт**.
-- SHA-256: **`22cf1f3537a5a4dd97180768d9172d3201da112c42a8f43906753630f01651ff`**.
-- Он настроен на production URL и потому загрузит старый серверный UI, пока сервер не обновлён. Именно поэтому `/home/user/Smile.apk` и Release `v1.0.0` не подменялись.
+Обе Playwright-серии используют CSP-безопасный polling через `page.evaluate()`, без ослабления CSP и без `wait_for_function()` string predicates.
 
-### Скриншоты новой версии
+### Основная серия — `scripts/browser_e2e.py`
 
-- `artifacts/01-login-mobile.png` — светлый вход;
-- `artifacts/01b-concept-chat-mobile.png` — мобильная переписка;
-- `artifacts/01c-concept-sidebar-mobile.png` — rail 58 px + список;
-- `artifacts/03-redjohn-chat-mobile.png` — «Кровавый Джон»;
-- `artifacts/06-desktop-persistent-session.png` — desktop 76 / 330 / conversation.
+✅ Два независимых клиента, регистрация и вход; личный чат <1 с; ссылки, «печатает…», ✓✓; фото/файлы; голосовое и плеер со скоростями; кружок 640×640 и смена камеры во время непрерывного REC; Discord-профиль, полка значков и Bloody John; группа; видеозвонок и split-media аудиозвонок; camera/mic controls; восстановление сессии; темы.
 
-## Ранее подтверждённый публичный baseline v1.0.0
+✅ Адаптивные проверки **320 / 390 / 720 / 740 / 1280 px**, отсутствие горизонтального overflow и браузерных ошибок.
 
-Эти результаты относятся к опубликованному релизу `14adde4` / `v1.0.0` и не выдаются за новый production-деплой 1.1:
+### Owner-серия — `scripts/owner_browser_e2e.py`
 
-- GitHub Actions: runs **48999790431**, **49003759828**, **49003762352** — `success`.
-- Release APK v1.0: **2 842 837 байт**, SHA-256 `53ee997654d7ac98a8038ee40a36510046a6615160c329f3d4262bcf69d45d65`, v2-подпись тем же сертификатом.
-- `https://smile-messenger.onrender.com`: `/api/stats`, SPA и Socket.IO handshake отвечали HTTP 200; мобильный Chromium открыл production auth без ошибок. После push 1.1 с `[skip render]` повторная read-only проверка подтвердила старый `theme-color #0b0b18` (production не переразвёрнут); в живой базе уже **4 users / 1 chat / 10 messages**, и они не изменялись.
-- Оба публичных Drive JSON-зеркала скачивались анонимно и вели на рабочий `/api/stats`.
+✅ Одноразовый bootstrap `ApJIaH`, live-объявление, мгновенный отзыв сессии, принудительная замена временного пароля, блокировка/разблокировка, аудит и 390 px Smile Control.
 
-## Что по-прежнему требует живого аккаунта и физических телефонов
+### Визуальный контроль
 
-Эти пункты нельзя честно отметить как пройденные только внутри облачной песочницы:
+Проверены свежие `artifacts/09-round-recording.png`, `10-voice-recording.png`, `12-audio-call-no-placeholder.png`, `15-forced-password-mobile.png`, `17-owner-control-mobile.png`: REC и таймеры видимы, toast не перекрывает controls, forced-password modal читается целиком, аудиозвонок показывает аватар/таймер/волну вместо чёрного video placeholder.
 
-- 📱 Пул сообщения и полноэкранный звонок при **смахнутом/закрытом процессе** на конкретных прошивках Xiaomi / Samsung / Huawei, а также старт после перезагрузки телефона. Код `ChatService`, каналов, full-screen intent и `BootReceiver` собран, но нужен прогон на устройствах и «Батарея → Без ограничений».
-- 📱 Аудио/видео **между двумя физическими телефонами в разных сетях**. WebRTC-медиа проверены между двумя клиентами; для строгого мобильного NAT может понадобиться TURN.
-- 📱 Запуск APK 1.1 на реальном Android 7 и актуальном Android System WebView, включая светлые/тёмные системные значки на прошивках производителей.
-- 📱 Установка APK 1.1 поверх 1.0 на физическом телефоне. Совпадение сертификата и рост `versionCode` проверены, но само железо песочницей не заменяется.
-- ☁️ Засыпание после простоя и холодное пробуждение бесплатного Render на живом домене, а также миграция production-данных на постоянное хранилище перед публикацией 1.1.
+## 3. Контракт Android
 
-Подробные шаги для владельца и друзей — в [README.md](README.md).
+- Точная библиотека **`io.socket:socket.io-client:2.1.1`** проверена JVM smoke-скриптом `scripts/JavaSocketSmoke.java`: auth, распознавание `EVENT_CONNECT_ERROR` с `unauthorized`, `chat:new`, `msg:new`, `call:invite`, `call:media`. Финальный результат: **OK, 4 ms** (предыдущий холодный прогон — 43 ms).
+- **JDK 17** с полным `jlink`: `assembleDebug`, `lintDebug`, `lintVitalRelease`, `assembleRelease` — **BUILD SUCCESSFUL**.
+- Android Lint: **0 ошибок, 11 предупреждений** (зависимости с более новыми версиями, осознанный cleartext для ручного LAN/dev URL, локализация/совместимость ресурсов и неиспользуемые ресурсы).
+- Локальные SharedPreferences с сессией исключены из Android cloud backup и device-to-device transfer; `allowBackup=false`.
+- Маршрут звука: аудиозвонок стартует на динамике уха, видеозвонок — на громкой связи; доступно ручное переключение, Bluetooth/headset fallback и `setCommunicationDevice()` на API 31+; audio mode/focus восстанавливаются после звонка. Реальное акустическое поведение требует проверки на телефоне.
+
+## 4. Подписанный APK 1.2 — не публичный Release
+
+- Файл: `artifacts/Smile-1.2-preview.apk`; размер **2 846 281 байт**; SHA-256 **`72159e37e8d974ccada611e771e7a8c747548f45e03f4d1c178a6ca6d532d4ad`**.
+- Полный отчёт подписи/метаданных: `artifacts/Smile-1.2-APK-verification.txt`; CRC и размеры всех **398** payload-entries сохранены в `artifacts/Smile-1.2-payload-crc.json` для сравнения с CI APK.
+- Package: `com.smile.messenger`; **versionName `1.2`, versionCode `3`**; minSdk **24**, target/compile SDK **34**.
+- Подпись: **APK Signature Scheme v2**, один RSA-2048 signer; SHA-256 сертификата **`7d70e679e519157aa64e286f888ddffb90a81b4ac308e9a0f309b089615b7977`** — тот же, что у предыдущих версий.
+- ZIP integrity: ошибок нет; встроены production URL, `SmileAndroid/1.2`, native audio bridge, обработка `password_change_required` и уведомление «Голосовое сообщение».
+- APK намеренно указывает на production URL, как будущий обновляемый клиент. **До cutover он загрузит старый серверный UI**, поэтому `/home/user/Smile.apk` (SHA-256 `53ee997654d7ac98a8038ee40a36510046a6615160c329f3d4262bcf69d45d65`) не заменён.
+
+## 5. Контейнер и CI
+
+- `Dockerfile` копирует и `server.js`, и `driveStore.js`, запускает Node 20 от непривилегированного `node`, объявляет volumes и `/api/health` healthcheck. Compose передаёт все Drive/owner переменные из `.env`.
+- В sandbox **нет Docker/Podman daemon**, поэтому фактические `docker build` и старт контейнера не выдаются за проверенные; их нужно выполнить на машине с Docker по [README.md](README.md).
+- `.github/workflows/build-apk.yml` включает backend-тесты → две Chromium-приёмки на production CSP → Android Debug/Lint → signed Release при наличии Secrets. Playwright закреплён в `scripts/requirements.txt`; actionlint чист.
+
+## 6. Что остаётся для внешней приёмки
+
+1. **Реальный Google Drive + Render staging:** выполнить OAuth и пункты 1–3 [STAGING.md](STAGING.md); подтвердить ручной snapshot, `pending: 0`, восстановление БД и вложений после нового ephemeral-диска. Mocked Drive не заменяет живой OAuth/сеть/квоты.
+2. **GitHub Actions:** прогнать полный workflow после staging-коммита и сравнить сертификат, метаданные и CRC payload CI APK с локальным кандидатом.
+3. **Два физических Android-телефона:** установка поверх старой версии; сообщения и full-screen звонок при смахнутом процессе/после перезагрузки; маршруты ухо ↔ громкая связь ↔ Bluetooth; голосовые/кружки в актуальном WebView; аудио/видео между разными сетями (для строгого NAT может потребоваться TURN).
+4. **Docker-хост:** `docker compose up -d --build` и проверка healthcheck/volumes.
+5. **Production cutover — только после отдельного подтверждения:** предварительно выгрузить текущие `db.json` и `uploads/`, проверить хеши и старый вход/вложение в новом контуре. Только затем менять config-зеркала, production URL, `/home/user/Smile.apk` и публичный Release.
+
+## Ранее подтверждённый baseline
+
+- v1.0.0: commit `14adde4`, docs `28980c0`; Actions **48999790431**, **49003759828**, **49003762352** — success.
+- v1.1: commit `9affded`, docs `1c6970c`; Actions **49014537905** — success; Debug/Lint/signed Release и 397 payload CRC проверены.
+- Read-only проверка production после подготовки 1.2: старый `theme-color #0b0b18` сохранён; тестовые staging-аккаунты в production не создавались.

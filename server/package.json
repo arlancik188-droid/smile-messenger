@@ -1,6 +1,6 @@
 {
   "name": "smile-messenger-server",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Smile — мессенджер с видеокружками, звонками и украшениями профиля",
   "main": "server.js",
@@ -11,7 +11,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test test/*.test.js",
-    "check": "node --check server.js && node --check public/app.js"
+    "check": "node --check server.js && node --check driveStore.js && node --check public/app.js"
   },
   "dependencies": {
     "express": "^4.21.2",

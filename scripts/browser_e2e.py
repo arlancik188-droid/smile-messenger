@@ -43,7 +43,7 @@ def register(browser, nick, label):
     page.fill("#authPass", "1234")
     page.click("#authSubmit")
     page.wait_for_selector("#appView:not([hidden])", timeout=15000)
-    page.wait_for_function("document.querySelector('#connectionLabel').textContent.includes('на связи')")
+    wait_js(page, "document.querySelector('#connectionLabel').textContent.includes('на связи')")
     return context, page
 
 
@@ -56,7 +56,19 @@ def ensure_sidebar(page):
 def open_chat(page, name):
     ensure_sidebar(page)
     page.locator("#chatList .chat-item").filter(has=page.locator(".chat-name", has_text=name)).first.click()
-    page.wait_for_function("name => document.querySelector('#chatTitle').textContent.includes(name)", arg=name)
+    wait_js(page, "name => document.querySelector('#chatTitle').textContent.includes(name)", arg=name)
+
+
+def wait_js(page, expression, arg=None, timeout=10000):
+    """Poll in Playwright's isolated world; strict page CSP forbids wait_for_function's eval."""
+    deadline = time.monotonic() + timeout / 1000
+    while True:
+        value = page.evaluate(expression, arg) if arg is not None else page.evaluate(expression)
+        if value:
+            return value
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"Timed out after {timeout} ms waiting for: {expression[:140]}")
+        page.wait_for_timeout(45)
 
 
 def step(text):
@@ -85,7 +97,7 @@ with sync_playwright() as p:
         a.fill("#friendNick", BORIS)
         a.wait_for_selector("#friendLookup:not([hidden])")
         a.click("#addFriendSubmit")
-        a.wait_for_function("name => document.querySelector('#chatTitle').textContent.includes(name)", arg=BORIS)
+        wait_js(a, "name => document.querySelector('#chatTitle').textContent.includes(name)", arg=BORIS)
         assert a.locator(".app-rail").is_hidden() and a.locator("#sidebar").is_hidden()
         b.locator("#chatList .chat-item", has_text=ALICE).wait_for(timeout=1500)
         b.locator("#chatList .chat-item", has_text=ALICE).first.click()
@@ -106,7 +118,7 @@ with sync_playwright() as p:
         assert latency < 1000, latency
         assert b.locator(".message-text a").get_attribute("href") == "https://example.com/"
         b.fill("#messageInput", "Печатаю ответ…")
-        a.wait_for_function("document.querySelector('#chatStatus').textContent.includes('печатает')")
+        wait_js(a, "document.querySelector('#chatStatus').textContent.includes('печатает')")
         b.fill("#messageInput", "")
         a.fill("#messageInput", "Проверяю две галочки")
         a.click("#sendBtn")
@@ -129,31 +141,78 @@ with sync_playwright() as p:
         open_chat(a, BORIS)
 
         a.set_input_files("#fileInput", str(ROOT / "android/branding/icon-512.png"))
-        b.wait_for_function("Array.from(document.querySelectorAll('.photo-message img')).some(img => img.complete && img.naturalWidth > 0)", timeout=10000)
+        wait_js(b, "Array.from(document.querySelectorAll('.photo-message img')).some(img => img.complete && img.naturalWidth > 0)", timeout=10000)
         text_file = ARTIFACTS / "файл-для-друга.txt"
         text_file.write_text("Smile file test", encoding="utf-8")
         a.set_input_files("#fileInput", str(text_file))
         b.locator(".file-message", has_text="файл-для-друга.txt").wait_for(timeout=10000)
         step("фото с превью и файл с русским именем дошли")
 
+        # Голосовое: отмена, живой canvas, отправка, плеер/скорость/перемотка.
+        a.click("#voiceBtn")
+        a.wait_for_selector("#voiceRecorder:not([hidden])")
+        a.wait_for_timeout(850)
+        a.click("#voiceCancelBtn")
+        a.wait_for_selector("#composer:not([hidden])")
+        assert b.locator(".voice-bubble").count() == 0
+        a.click("#voiceBtn")
+        wait_js(a, "document.querySelector('#voiceTimer').textContent !== '00:00'", timeout=5000)
+        a.wait_for_timeout(1050)
+        assert a.locator("#voiceLiveWave").evaluate("c => c.toDataURL().length") > 1000
+        a.screenshot(path=str(ARTIFACTS / "10-voice-recording.png"))
+        a.click("#voiceSendBtn")
+        b.locator(".voice-bubble").last.wait_for(timeout=10000)
+        player = b.locator(".voice-bubble [data-voice-player]").last
+        assert player.locator("audio[controls]").count() == 0
+        assert player.locator(".voice-wave i").count() == 36
+        player.locator("[data-voice-toggle]").click()
+        wait_js(b, "() => { const p = document.querySelectorAll('[data-voice-player]'); const audio = p[p.length-1].querySelector('audio'); return !audio.paused && audio.currentTime > 0.05; }", timeout=5000)
+        player.locator("[data-voice-speed]").click()
+        assert player.locator("[data-voice-speed]").text_content() == "1.5×"
+        player.locator(".voice-seek").evaluate("el => { el.value = 550; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+        player.locator("[data-voice-toggle]").click()
+        step("голосовое: живая волна, отмена, доставка, play/pause, 1.5× и перемотка")
+
         a.click("#roundBtn")
         a.wait_for_selector("#roundStage.recording", timeout=10000)
-        a.wait_for_timeout(1350)
+        a.wait_for_selector("#roundRecBadge.active")
+        a.wait_for_timeout(1150)
+        before_flip = a.locator("#roundTimer").text_content()
+        a.screenshot(path=str(ARTIFACTS / "09-round-recording.png"))
+        a.click("#roundFlipBtn")
+        wait_js(a, "() => !document.querySelector('#roundFlipBtn').disabled && document.querySelector('#roundSwitching').hidden", timeout=10000)
+        a.wait_for_timeout(1050)
+        assert a.locator("#roundTimer").text_content() != before_flip
+        assert a.locator("#roundStage").evaluate("el => el.classList.contains('recording')")
         a.click("#roundRecordBtn")
         a.wait_for_selector("#roundModal", state="hidden", timeout=15000)
         b.locator(".round-wrap").last.wait_for(timeout=5000)
         b.locator(".round-wrap video").last.scroll_into_view_if_needed()
         b.locator(".round-wrap").last.click()
-        b.wait_for_function("() => { const v = document.querySelectorAll('.round-wrap video'); const x = v[v.length-1]; return x && !x.paused && x.currentTime > 0; }", timeout=5000)
-        step("видеокружок записан камерой, загружен и кругло играется со звуком")
+        wait_js(b, "() => { const v = document.querySelectorAll('.round-wrap video'); const x = v[v.length-1]; return x && !x.paused && x.currentTime > 0; }", timeout=5000)
+        step("видеокружок: явный REC, flip без остановки таймера, загрузка и круглое видео со звуком")
 
         ensure_sidebar(a)
         a.click("#headerAvatar")
         a.click("[data-profile-action='decor']")
         a.click("[data-pack='redjohn']")
-        a.wait_for_function("document.body.classList.contains('theme-redjohn') && document.querySelector('[data-frame=redjohn]').classList.contains('selected')")
+        wait_js(a, "document.body.classList.contains('theme-redjohn') && document.querySelector('[data-frame=redjohn]').classList.contains('selected')")
         a.wait_for_timeout(400)
         a.screenshot(path=str(ARTIFACTS / "02-redjohn-decorations.png"))
+        a.fill("#ownDisplayName", "Алиса ✨")
+        a.fill("#ownPronouns", "она / её")
+        a.fill("#ownStatus", "Улыбка говорит сама за себя 🩸")
+        a.fill("#ownAbout", "Люблю чай, загадки и красные улыбки.\nВ Smile — за живым общением.")
+        a.click("[data-badge='🎩']")
+        a.wait_for_timeout(300)
+        a.click("[data-badge='🌟']")
+        a.wait_for_timeout(300)
+        a.set_input_files("#avatarInput", str(ROOT / "android/branding/icon-512.png"))
+        wait_js(a, "document.querySelector('#decorSaved').textContent.includes('Аватарка обновлена')", timeout=10000)
+        a.set_input_files("#bannerInput", str(ROOT / "android/branding/icon-512.png"))
+        wait_js(a, "document.querySelector('#decorSaved').textContent.includes('Баннер обновлён')", timeout=10000)
+        a.click("#saveStatusBtn")
+        wait_js(a, "document.querySelector('#decorSaved').textContent.includes('Профиль сохранён')")
         a.click("#decorModal [data-close]")
         open_chat(a, BORIS)
         a.locator("#messages").evaluate("el => el.scrollTop = el.scrollHeight")
@@ -163,11 +222,22 @@ with sync_playwright() as p:
         b.wait_for_selector("#profileModal:not([hidden]) .fx-glitch")
         assert b.locator("#profileModal .fx-redjohn-face").count() == 3
         assert b.locator("#profileModal .fx-particle").count() > 0
+        assert b.locator("#profileDisplayName").text_content() == "Алиса ✨"
+        assert b.locator("#profileNick").text_content() == ALICE
+        assert b.locator("#profilePronouns").text_content() == "она / её"
+        assert "красные улыбки" in b.locator("#profileAbout").text_content()
+        assert b.locator("#profileRedJohn .bloody-john-svg").count() == 1
+        assert b.locator("#profileBadges .profile-badge-item").count() >= 3
         b.wait_for_timeout(850)
         assert any(float(el.evaluate("el => getComputedStyle(el).opacity")) > 0.1 for el in b.locator("#profileModal .fx-redjohn-face").all())
         b.screenshot(path=str(ARTIFACTS / "04-redjohn-profile-effect.png"))
         b.click("#profileModal [data-close]")
-        step("пачка Кровавого Джона: тема, рамка, 🩸, глитч, капли и 3 светящихся лица")
+        ensure_sidebar(b)
+        b.locator("#chatList .chat-item", has_text="Алиса ✨").locator(".avatar-hit").click()
+        b.wait_for_selector("#profileModal:not([hidden])")
+        assert b.locator("#profileDisplayName").text_content() == "Алиса ✨"
+        b.click("#profileModal [data-close]")
+        step("Discord-профиль: аватар в списке и в шапке, display name + @nick, pronouns, about, полка и Bloody John")
 
         ensure_sidebar(a)
         a.click(".section-caption [data-action='new-group']")
@@ -175,18 +245,18 @@ with sync_playwright() as p:
         a.fill("#groupMembers", BORIS)
         a.click("[data-group-icon='🔥']")
         a.click("#groupSubmit")
-        a.wait_for_function("document.querySelector('#chatTitle').textContent.includes('Свои люди')")
+        wait_js(a, "document.querySelector('#chatTitle').textContent.includes('Свои люди')")
         a.fill("#messageInput", "Всем привет в группе!")
         a.click("#sendBtn")
         ensure_sidebar(b)
         b.locator("#chatList .chat-item", has_text="Свои люди").wait_for()
         open_chat(b, "Свои люди")
-        b.locator(".sender-name", has_text=ALICE).wait_for()
+        b.locator(".sender-name", has_text="Алиса ✨").wait_for()
         b.locator(".message-text", has_text="Всем привет в группе!").wait_for()
         step("группа создана, у B видно цветное имя отправителя")
 
         open_chat(a, BORIS)
-        open_chat(b, ALICE)
+        open_chat(b, "Алиса ✨")
         a.click("#videoCallBtn")
         b.wait_for_selector("#incomingControls:not([hidden])", timeout=5000)
         b.wait_for_timeout(450)
@@ -194,13 +264,27 @@ with sync_playwright() as p:
         b.click("#acceptIncoming")
         a.wait_for_selector("#callCenter.connected", timeout=20000)
         b.wait_for_selector("#callCenter.connected", timeout=20000)
-        a.wait_for_function("document.querySelector('#remoteVideo').videoWidth > 0", timeout=8000)
-        b.wait_for_function("document.querySelector('#remoteVideo').videoWidth > 0", timeout=8000)
+        wait_js(a, "document.querySelector('#remoteVideo').videoWidth > 0", timeout=8000)
+        wait_js(b, "document.querySelector('#remoteVideo').videoWidth > 0", timeout=8000)
+        a.wait_for_selector("#remoteVideo:not([hidden])")
+        b.wait_for_selector("#remoteVideo:not([hidden])")
+        a.click("#flipCallCamera")
+        wait_js(a, "() => !document.querySelector('#flipCallCamera').disabled && document.querySelector('#localVideo').videoWidth > 0", timeout=10000)
+        b.wait_for_selector("#remoteVideo:not([hidden])", timeout=8000)
+        a.click("#toggleCamera")
+        wait_js(b, "document.querySelector('#remoteVideo').hidden && !document.querySelector('#callModal').classList.contains('has-remote-video')", timeout=5000)
+        assert b.locator("#callAvatar").is_visible()
+        assert b.locator("#callVoiceWaves").is_visible()
+        a.click("#toggleCamera")
+        b.wait_for_selector("#remoteVideo:not([hidden])", timeout=8000)
+        wait_js(b, "document.querySelector('#remoteVideo').videoWidth > 0")
+        a.click("#toggleSpeaker")
+        a.click("#toggleSpeaker")
         a.click("#toggleMic")
         a.click("#hangupBtn")
         a.wait_for_selector("#callModal", state="hidden")
         b.wait_for_selector("#callModal", state="hidden")
-        step("WebRTC видеозвонок: реальное двустороннее видео, PiP, микрофон и сброс")
+        step("WebRTC видео: кадры, flip, camera off → аватар/волна → camera on, звук и сброс")
 
         ensure_sidebar(a)
         a.click('[data-tab="calls"]')
@@ -209,17 +293,27 @@ with sync_playwright() as p:
         b.wait_for_selector("#incomingControls:not([hidden])", timeout=5000)
         b.click("#acceptIncoming")
         a.wait_for_selector("#callCenter.connected", timeout=20000)
-        b.wait_for_function("() => { const s = document.querySelector('#remoteVideo').srcObject; return s && s.getAudioTracks().length > 0 && s.getVideoTracks().length === 0; }")
+        b.wait_for_selector("#callCenter.connected", timeout=20000)
+        audio_contract = "() => { const a = document.querySelector('#remoteAudio'); const v = document.querySelector('#remoteVideo'); const avatar = document.querySelector('#callAvatar'); return a.srcObject && a.srcObject.getAudioTracks().length > 0 && !v.srcObject && v.hidden && avatar.getBoundingClientRect().width > 0 && !document.querySelector('#callVoiceWaves').hidden; }"
+        wait_js(a, audio_contract, timeout=8000)
+        wait_js(b, audio_contract, timeout=8000)
+        b.wait_for_timeout(1250)
+        assert b.locator("#callStatus").text_content() != "00:00"
+        b.screenshot(path=str(ARTIFACTS / "12-audio-call-no-placeholder.png"))
+        b.click("#toggleSpeaker")
+        assert b.locator("#remoteAudio").evaluate("a => a.muted")
+        b.click("#toggleSpeaker")
+        assert not b.locator("#remoteAudio").evaluate("a => a.muted")
         b.click("#hangupBtn")
         a.wait_for_selector("#callModal", state="hidden")
-        step("WebRTC аудиозвонок соединился и корректно завершился")
+        step("WebRTC аудио: только <audio>, video.srcObject=null, avatar + timer + voice wave + speaker")
 
         a.reload()
         a.wait_for_selector("#appView:not([hidden])", timeout=10000)
         assert a.locator("#authView").is_hidden()
         assert a.locator("body").evaluate("el => el.classList.contains('theme-redjohn')")
         a.click('[data-tab="more"]')
-        a.locator(".more-profile h3", has_text=ALICE).wait_for()
+        a.locator(".more-profile h3", has_text="Алиса ✨").wait_for()
         a.click("[data-action='decorations']")
         a.click("[data-theme='classic']")
         a.click("#decorModal [data-close]")
@@ -250,7 +344,12 @@ with sync_playwright() as p:
         assert a.locator("#sidebar").evaluate("el => el.getBoundingClientRect().width") == 662
         a.set_viewport_size({"width": 320, "height": 700})
         open_chat(a, BORIS)
+        assert a.locator("#voiceBtn").is_visible()
+        assert a.locator("#voiceBtn").evaluate("el => el.getBoundingClientRect().right") <= 320
+        a.fill("#messageInput", "тест")
+        assert a.locator("#sendBtn").is_visible()
         assert a.locator("#sendBtn").evaluate("el => el.getBoundingClientRect().right") <= 320
+        a.fill("#messageInput", "")
         assert a.locator("#chatInfoBtn").evaluate("el => el.getBoundingClientRect().right") <= 320
         assert a.evaluate("document.documentElement.scrollWidth") == 320
         step("границы адаптива 320 / 720 / 740 px не ломают чат, rail и кнопки")

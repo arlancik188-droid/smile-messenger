@@ -1,3 +1,4 @@
+# Production blueprint. Auto-deploy is deliberately disabled until staging is accepted.
 services:
   - type: web
     name: smile-messenger
@@ -6,10 +7,24 @@ services:
     rootDir: server
     buildCommand: npm ci --omit=dev
     startCommand: node server.js
-    healthCheckPath: /api/stats
-    autoDeploy: true
+    healthCheckPath: /api/health
+    autoDeploy: false
     envVars:
       - key: NODE_VERSION
         value: "20"
       - key: NODE_ENV
         value: production
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: GOOGLE_DRIVE_FOLDER_ID
+        value: ""
+      - key: SMILE_BACKUP_NAMESPACE
+        value: smile-main
+      - key: SMILE_REQUIRE_DRIVE
+        value: "true"
+      - key: SMILE_OWNER_SETUP_KEY
+        generateValue: true

@@ -8,6 +8,10 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -74,6 +78,16 @@ public class MainActivity extends AppCompatActivity {
     private String pendingCallFrom;
     private String pendingCallId;
     private boolean pendingCallVideo;
+    private AudioManager audioManager;
+    private AudioFocusRequest audioFocusRequest;
+    private boolean callAudioActive = false;
+    private boolean callSpeakerRequested = true;
+    private int previousAudioMode = AudioManager.MODE_NORMAL;
+    private boolean previousSpeakerphoneOn = false;
+    private int previousVolumeStream;
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {
+        // WebRTC owns capture/playback; a transient focus loss must not tear down the call UI.
+    };
     private final Runnable wakeHint = () -> {
         if (discovering.get() && loadingText != null) loadingText.setText("Сервер просыпается…\nИногда это занимает до 30 секунд ⏳");
     };
@@ -174,7 +188,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        settings.setUserAgentString(settings.getUserAgentString() + " SmileAndroid/1.1");
+        settings.setUserAgentString(settings.getUserAgentString() + " SmileAndroid/1.2");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
@@ -224,6 +238,7 @@ public class MainActivity extends AppCompatActivity {
     private void startChatService() {
         String token = ServerFinder.prefs(this).getString("token", "");
         if (token == null || token.isEmpty() || ServerFinder.getSavedServerUrl(this).isEmpty()) return;
+        if (ServerFinder.prefs(this).getBoolean("password_change_required", false)) return;
         try {
             ContextCompat.startForegroundService(this, new Intent(this, ChatService.class));
         } catch (Exception error) {
@@ -334,6 +349,87 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
+    @SuppressWarnings("deprecation")
+    private void beginCallAudioInternal() {
+        try {
+            if (audioManager == null) audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (audioManager == null) return;
+            if (!callAudioActive) {
+                previousAudioMode = audioManager.getMode();
+                previousSpeakerphoneOn = audioManager.isSpeakerphoneOn();
+                previousVolumeStream = getVolumeControlStream();
+                callAudioActive = true;
+            }
+            setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
+            audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (audioFocusRequest == null) {
+                    AudioAttributes attributes = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build();
+                    audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                            .setAudioAttributes(attributes)
+                            .setOnAudioFocusChangeListener(audioFocusListener)
+                            .build();
+                }
+                audioManager.requestAudioFocus(audioFocusRequest);
+            } else {
+                audioManager.requestAudioFocus(audioFocusListener, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+            }
+            applyCallAudioRoute();
+        } catch (Exception error) {
+            // A device-specific audio policy must never crash the WebView bridge.
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyCallAudioRoute() {
+        if (!callAudioActive || audioManager == null) return;
+        try {
+            audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (callSpeakerRequested) {
+                    AudioDeviceInfo speaker = null;
+                    for (AudioDeviceInfo device : audioManager.getAvailableCommunicationDevices()) {
+                        if (device.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { speaker = device; break; }
+                    }
+                    if (speaker != null) audioManager.setCommunicationDevice(speaker);
+                    else audioManager.setSpeakerphoneOn(true);
+                } else {
+                    // Automatic policy keeps Bluetooth/USB/wired headsets; otherwise it selects the earpiece.
+                    audioManager.clearCommunicationDevice();
+                    audioManager.setSpeakerphoneOn(false);
+                }
+            } else {
+                audioManager.setSpeakerphoneOn(callSpeakerRequested);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void endCallAudioInternal() {
+        if (!callAudioActive) { callSpeakerRequested = true; return; }
+        callAudioActive = false;
+        callSpeakerRequested = true;
+        try {
+            if (audioManager != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audioManager.clearCommunicationDevice();
+                audioManager.setSpeakerphoneOn(previousSpeakerphoneOn);
+                audioManager.setMode(previousAudioMode);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    if (audioFocusRequest != null) audioManager.abandonAudioFocusRequest(audioFocusRequest);
+                } else {
+                    audioManager.abandonAudioFocus(audioFocusListener);
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            setVolumeControlStream(previousVolumeStream);
+        }
+    }
+
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     public void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
 
@@ -346,6 +442,11 @@ public class MainActivity extends AppCompatActivity {
                 if (safe.isEmpty()) stopService(new Intent(MainActivity.this, ChatService.class));
                 else startChatService();
             });
+        }
+
+        @JavascriptInterface
+        public void setPasswordChangeRequired(boolean required) {
+            ServerFinder.prefs(MainActivity.this).edit().putBoolean("password_change_required", required).apply();
         }
 
         @JavascriptInterface
@@ -368,6 +469,24 @@ public class MainActivity extends AppCompatActivity {
                 if (keep) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
+        }
+
+        @JavascriptInterface
+        public void beginCallAudio(boolean video) {
+            // Видеозвонок начинается с громкой связи, обычный голосовой — с динамика уха.
+            callSpeakerRequested = video;
+            runOnUiThread(MainActivity.this::beginCallAudioInternal);
+        }
+
+        @JavascriptInterface
+        public void setSpeakerphoneOn(boolean enabled) {
+            callSpeakerRequested = enabled;
+            runOnUiThread(MainActivity.this::applyCallAudioRoute);
+        }
+
+        @JavascriptInterface
+        public void endCallAudio() {
+            runOnUiThread(MainActivity.this::endCallAudioInternal);
         }
 
         @JavascriptInterface
@@ -558,6 +677,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         uiHandler.removeCallbacksAndMessages(null);
+        endCallAudioInternal();
         if (isFinishing()) {
             executor.shutdownNow();
             if (webView != null) { webView.removeJavascriptInterface("Android"); webView.destroy(); }

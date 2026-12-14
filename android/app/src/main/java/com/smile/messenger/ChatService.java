@@ -29,6 +29,7 @@ import org.json.JSONObject;
 
 import java.net.URLEncoder;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -50,6 +51,7 @@ public class ChatService extends Service {
     private String socketToken = "";
     private String socketServer = "";
     private boolean running;
+    private boolean authBlocked;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
     private PowerManager.WakeLock callWakeLock;
@@ -102,6 +104,12 @@ public class ChatService extends Service {
         String token = preferences.getString("token", "");
         String server = ServerFinder.getSavedServerUrl(this);
         if (token == null || token.isEmpty()) { stopSelf(); return; }
+        if (preferences.getBoolean("password_change_required", false)) {
+            updateServiceNotification("Открой Smile и установи новый пароль");
+            return;
+        }
+        if (authBlocked && token.equals(socketToken)) return;
+        if (!token.equals(socketToken)) authBlocked = false;
         if (server.isEmpty()) { updateServiceNotification("Открой Smile, чтобы найти сервер"); return; }
 
         if (socket != null && token.equals(socketToken) && server.equals(socketServer)) {
@@ -126,7 +134,8 @@ public class ChatService extends Service {
 
             socket.on(Socket.EVENT_CONNECT, args -> updateServiceNotification("Сообщения и звонки на связи"));
             socket.on(Socket.EVENT_DISCONNECT, args -> updateServiceNotification("Переподключаю…"));
-            socket.on(Socket.EVENT_CONNECT_ERROR, args -> updateServiceNotification("Жду сеть или пробуждение сервера"));
+            socket.on(Socket.EVENT_CONNECT_ERROR, this::onConnectError);
+            socket.on("auth:revoked", this::onAuthRevoked);
             socket.on("msg:new", this::onMessage);
             socket.on("friend:added", this::onFriendAdded);
             socket.on("call:invite", this::onCallInvite);
@@ -138,6 +147,46 @@ public class ChatService extends Service {
             Log.w(TAG, "Socket setup failed", error);
             updateServiceNotification("Повторю подключение через несколько секунд");
         }
+    }
+
+    private void onConnectError(Object[] args) {
+        String detail = args.length > 0 && args[0] != null ? String.valueOf(args[0]).toLowerCase(Locale.ROOT) : "";
+        boolean passwordRequired = detail.contains("password_change_required");
+        boolean revoked = detail.contains("unauthorized") || detail.contains("account_blocked");
+        if (!passwordRequired && !revoked) {
+            updateServiceNotification("Жду сеть или пробуждение сервера");
+            return;
+        }
+        final String failedToken = socketToken;
+        authBlocked = true;
+        closeSocket();
+        if (passwordRequired) {
+            ServerFinder.prefs(this).edit().putBoolean("password_change_required", true).apply();
+            updateServiceNotification("Открой Smile и установи новый пароль");
+            return;
+        }
+        // A same-device voluntary password change briefly disconnects the old token.
+        // Give Bridge.saveToken() time to publish its replacement before clearing anything.
+        handler.postDelayed(() -> {
+            SharedPreferences preferences = ServerFinder.prefs(this);
+            String current = preferences.getString("token", "");
+            if (failedToken.equals(current)) preferences.edit().putString("token", "").apply();
+            if (failedToken.equals(socketToken)) {
+                cancelCallNotifications(this);
+                stopSelf();
+            }
+        }, 750);
+    }
+
+    private void onAuthRevoked(Object[] args) {
+        String reason = args.length > 0 && args[0] instanceof JSONObject
+                ? ((JSONObject) args[0]).optString("reason", "") : "";
+        if ("password_changed".equals(reason)) return;
+        authBlocked = true;
+        closeSocket();
+        cancelCallNotifications(this);
+        ServerFinder.prefs(this).edit().putString("token", "").apply();
+        stopSelf();
     }
 
     private void onMessage(Object[] args) {
@@ -155,6 +204,7 @@ public class ChatService extends Service {
             case "round": text = "🎥 Видеокружок"; break;
             case "photo": text = "📷 Фото"; break;
             case "video": text = "🎬 Видео"; break;
+            case "voice": text = "🎙 Голосовое сообщение"; break;
             case "audio": text = "🎵 Аудио"; break;
             case "file": text = "📎 " + message.optString("fileName", "Файл"); break;
             case "system": text = message.optString("text"); break;
@@ -364,7 +414,7 @@ public class ChatService extends Service {
         connectivityManager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
         if (connectivityManager == null) return;
         networkCallback = new ConnectivityManager.NetworkCallback() {
-            @Override public void onAvailable(Network network) { handler.post(() -> { if (socket != null && !socket.connected()) socket.connect(); }); }
+            @Override public void onAvailable(Network network) { handler.post(ChatService.this::ensureSocket); }
             @Override public void onLost(Network network) { updateServiceNotification("Жду появления сети…"); }
         };
         try { connectivityManager.registerDefaultNetworkCallback(networkCallback); } catch (Exception ignored) {}

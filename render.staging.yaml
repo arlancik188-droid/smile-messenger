@@ -1,0 +1,31 @@
+# Isolated Smile 1.2 staging. Select this file as Blueprint Path in Render.
+# Uses a separate Drive folder/namespace and can never overwrite smile-main.
+services:
+  - type: web
+    name: smile-messenger-staging
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: GOOGLE_DRIVE_FOLDER_ID
+        value: ""
+      - key: SMILE_BACKUP_NAMESPACE
+        value: smile-staging
+      - key: SMILE_REQUIRE_DRIVE
+        value: "true"
+      - key: SMILE_OWNER_SETUP_KEY
+        generateValue: true

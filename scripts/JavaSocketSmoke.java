@@ -22,6 +22,7 @@ public final class JavaSocketSmoke {
 
     public static void main(String[] args) throws Exception {
         base = args.length > 0 ? args[0] : "http://127.0.0.1:3000";
+        checkUnauthorizedError();
         String suffix = String.valueOf(System.currentTimeMillis()).substring(7);
         String nickA = "JavaA_" + suffix;
         String nickB = "JavaB_" + suffix;
@@ -33,6 +34,7 @@ public final class JavaSocketSmoke {
         CountDownLatch chatAtB = new CountDownLatch(1);
         CountDownLatch messageAtB = new CountDownLatch(1);
         CountDownLatch callAtB = new CountDownLatch(1);
+        CountDownLatch mediaAtB = new CountDownLatch(1);
         AtomicReference<Throwable> failure = new AtomicReference<>();
 
         Socket a = connect(tokenA, connectedA, failure);
@@ -46,6 +48,10 @@ public final class JavaSocketSmoke {
             b.on("call:invite", event -> {
                 JSONObject data = (JSONObject) event[0];
                 if (nickA.equals(data.optString("from"))) callAtB.countDown();
+            });
+            b.on("call:media", event -> {
+                JSONObject data = (JSONObject) event[0];
+                if (nickA.equals(data.optString("from")) && !data.optBoolean("videoEnabled", true)) mediaAtB.countDown();
             });
             a.connect();
             b.connect();
@@ -71,14 +77,36 @@ public final class JavaSocketSmoke {
 
             a.emit("call:invite", new JSONObject().put("to", nickB).put("video", false).put("callId", "12345678-java-4444-aaaa-1234567890ab"));
             require(callAtB.await(1, TimeUnit.SECONDS), "call:invite did not reach Java client");
+            a.emit("call:media", new JSONObject().put("callId", "12345678-java-4444-aaaa-1234567890ab").put("videoEnabled", false));
+            require(mediaAtB.await(1, TimeUnit.SECONDS), "call:media did not reach Java client");
             if (failure.get() != null) throw new AssertionError(failure.get());
-            System.out.println("JAVA SOCKET.IO 2.1.1 OK — auth, chat:new, msg:new, call:invite; " + millis + " ms");
+            System.out.println("JAVA SOCKET.IO 2.1.1 OK — auth, unauthorized error, chat:new, msg:new, call:invite, call:media; " + millis + " ms");
             System.out.flush();
         } finally {
             a.off(); a.disconnect();
             b.off(); b.disconnect();
         }
         System.exit(0); // stop OkHttp's idle JVM threads in this standalone smoke test
+    }
+
+    private static void checkUnauthorizedError() throws Exception {
+        CountDownLatch rejected = new CountDownLatch(1);
+        AtomicReference<String> detail = new AtomicReference<>("");
+        IO.Options options = new IO.Options();
+        options.forceNew = true;
+        options.multiplex = false;
+        options.reconnection = false;
+        options.timeout = 4000;
+        options.auth = Collections.singletonMap("token", "definitely-invalid-token");
+        Socket socket = IO.socket(base, options);
+        socket.on(Socket.EVENT_CONNECT_ERROR, event -> {
+            detail.set(event.length > 0 ? String.valueOf(event[0]) : "empty");
+            rejected.countDown();
+        });
+        socket.connect();
+        require(rejected.await(5, TimeUnit.SECONDS), "invalid Java token was not rejected");
+        socket.off(); socket.disconnect();
+        require(detail.get().toLowerCase().contains("unauthorized"), "ChatService cannot recognize auth error: " + detail.get());
     }
 
     private static Socket connect(String token, CountDownLatch connected, AtomicReference<Throwable> failure) throws Exception {
