@@ -108,7 +108,7 @@ jobs:
           curl -fsSI http://127.0.0.1:3210/ | grep -Fi "content-security-policy: default-src 'self'"
           TOKEN=$(curl -fsS http://127.0.0.1:3210/api/register \
             -H 'Content-Type: application/json' \
-            -d '{"nick":"DockerCi","password":"docker-ci-secret"}' | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).token')
+            -d '{"nick":"DockerCi","pass":"docker-ci-secret"}' | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).token')
           test -n "$TOKEN"
           docker restart smile-ci >/dev/null
           for i in {1..60}; do
